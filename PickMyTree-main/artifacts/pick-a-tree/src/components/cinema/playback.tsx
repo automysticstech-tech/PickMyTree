@@ -10,16 +10,13 @@ const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
 type JourneyMode = 'automatic' | 'manual' | 'paused' | 'finished';
 let autoIntroduced = false;
 
-function frameAtProgress(index: number, progress: number) {
+function nextFrame(index: number) {
+  return cues[index + 1]?.frame ?? filmFrames;
+}
+
+function cueRate(index: number) {
   const cue = cues[index];
-  const end = (cues[index + 1]?.frame ?? filmFrames) - 1;
-  const duration = (end - cue.frame) / framesPerSecond;
-  // Preserve motion near its native speed and use the remaining reading time
-  // as a deliberate hold. Ease into the held frame without a visible jump.
-  const motion = Math.min(1, duration / (cue.seconds * 0.83));
-  const time = Math.min(1, progress / motion);
-  const eased = time < 0.82 ? time / 0.91 : 1 - ((1 - time) ** 2) / (0.36 * 0.91);
-  return Math.round(cue.frame + eased * (end - cue.frame));
+  return Math.max(0.25, (nextFrame(index) - cue.frame) / framesPerSecond / cue.seconds);
 }
 
 function cueAtFrame(frame: number) {
@@ -30,11 +27,14 @@ export function useJourneyPlayback() {
   const track = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLVideoElement>(null);
   const surface = useRef<HTMLCanvasElement>(null);
-  const targetFrame = useRef(firstSeekFrame);
   const presentedFrame = useRef<number | null>(null);
   const requestedCue = useRef(0);
   const visibleCue = useRef(0);
-  const motionEnabled = useRef(false);
+  const playbackStarted = useRef(false);
+  const autoStartFrame = useRef<number | null>(null);
+  const waiting = useRef(false);
+  const [buffering, setBuffering] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [active, setActive] = useState(0);
   const [poster, setPoster] = useState('opening');
   const [posterReady, setPosterReady] = useState(false);
@@ -47,18 +47,31 @@ export function useJourneyPlayback() {
   });
   const modeRef = useRef(mode);
   const [replayCount, setReplayCount] = useState(0);
+  const startFromGesture = useRef<() => void>(() => {});
   const scheduleFrame = useRef<() => void>(() => {});
   const refresh = useRef<() => void>(() => {});
   const [reduced, setReduced] = useState(() => window.matchMedia(reducedMotionQuery).matches);
   const saveData = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
   const enabled = posterReady && !reduced && !saveData && !failed;
   const still = reduced || saveData || failed;
-  motionEnabled.current = enabled && mode !== 'paused' && mode !== 'finished';
+  function updateBuffering(value: boolean) {
+    if (waiting.current === value) return;
+    waiting.current = value;
+    setBuffering(value);
+  }
 
   function changeMode(next: JourneyMode) {
     if (modeRef.current === next) return;
     modeRef.current = next;
-    motionEnabled.current = enabled && (next === 'manual' || next === 'automatic');
+    playbackStarted.current = false;
+    player.current?.pause();
+    updateBuffering(false);
+    if (next === 'automatic') {
+      setAutoplayBlocked(false);
+      autoStartFrame.current ??= presentedFrame.current;
+    } else {
+      autoStartFrame.current = null;
+    }
     setMode(next);
     refresh.current();
   }
@@ -70,6 +83,7 @@ export function useJourneyPlayback() {
     window.scrollTo({ top, behavior: 'instant' });
     if (window.location.hash) history.replaceState(history.state, '', window.location.pathname + window.location.search);
     setReplayCount((count) => count + 1);
+    autoStartFrame.current = firstSeekFrame;
     changeMode('automatic');
   }
 
@@ -87,117 +101,141 @@ export function useJourneyPlayback() {
     setActive(index);
   }
 
-  function seek() {
-    const video = player.current;
-    if (!motionEnabled.current || !video || video.seeking || !Number.isFinite(video.duration)) return;
-    const destination = targetFrame.current / framesPerSecond;
-    if (Math.abs(video.currentTime - destination) >= 0.8 / framesPerSecond) {
-      video.currentTime = destination;
-    }
-  }
-
-  function showDecodedFrame() {
-    const video = player.current;
-    const canvas = surface.current;
-    if (!motionEnabled.current || !video || !canvas || video.seeking || video.readyState < 2) return;
-    const frame = Math.round(video.currentTime * framesPerSecond);
-    const index = cueAtFrame(frame);
-
-    // A seek already in flight can finish after a fling into another scene.
-    // Keep the previous canvas pixels in that case and service the newest target.
-    if (index === requestedCue.current && frame !== presentedFrame.current) {
-      // Avoid painting a transitional frame from the opposite direction after a reversal.
-      const previous = presentedFrame.current;
-      const wanted = targetFrame.current;
-      const inDirection = previous === null
-        ? Math.abs(frame - wanted) <= 2
-        : frame >= Math.min(previous, wanted) && frame <= Math.max(previous, wanted);
-      if (inDirection) {
-        const context = canvas.getContext('2d', { alpha: false });
-        if (context) {
-          if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-          }
-          context.drawImage(video, 0, 0);
-          canvas.dataset.frame = String(frame);
-          presentedFrame.current = frame;
-          if (visibleCue.current !== index) {
-            showCue(index);
-            scheduleFrame.current();
-          }
-          track.current?.parentElement?.style.setProperty('--journey-progress', String(frame / (filmFrames - 1)));
-          if (previous === null) {
-            setVideoReady(true);
-            refresh.current();
-          }
-        } else {
-          setFailed(true);
-        }
-      }
-    }
-    seek();
-  }
-
   useEffect(() => {
     const element = track.current;
     if (!element) return;
-    let raf: number | null = null;
     const panels = [...element.querySelectorAll<HTMLElement>('[data-journey-cue]')];
     let offsets: number[] = [];
-    let lastTick: number | null = null;
-    let automaticPosition: number | null = null;
+    let limit = 0;
     let programmedY = window.scrollY;
-    const update = (now: number) => {
-      raf = null;
-      let position = -element.getBoundingClientRect().top;
-      if (modeRef.current === 'automatic' && motionEnabled.current && presentedFrame.current !== null) {
-        const index = Math.max(0, offsets.findLastIndex((offset) => offset <= position));
-        const limit = Math.max(0, element.offsetHeight - window.innerHeight);
-        const next = offsets[index + 1] ?? limit;
-        if (position >= limit - 0.5 && presentedFrame.current >= filmFrames - 1) {
-          changeMode('finished');
-        } else if (position > limit + 1 || position < -1) {
-          changeMode('manual');
-        } else if (lastTick !== null && Math.abs(targetFrame.current - presentedFrame.current) <= 2) {
-          // Advance scroll and media from the same clock. Slow downloads hold
-          // both at the previous picture until the decoder catches up.
-          const distance = Math.max(1, next - offsets[index]);
-          automaticPosition = Math.min(limit, (automaticPosition ?? position) +
-            distance * Math.min(40, now - lastTick) / (cues[index].seconds * 1000));
-          window.scrollTo({ top: window.scrollY - position + automaticPosition, behavior: 'instant' });
-          programmedY = window.scrollY;
-          position = -element.getBoundingClientRect().top;
-        }
-        lastTick = now;
-      } else {
-        lastTick = null;
-        automaticPosition = null;
+    let raf: number | null = null;
+    let frameCallback: number | null = null;
+    let observedVideo: HTMLVideoElement | null = null;
+    let disposed = false;
+
+    const paint = (video: HTMLVideoElement, frame: number) => {
+      if (frame === presentedFrame.current) return;
+      const canvas = surface.current;
+      const context = canvas?.getContext('2d', { alpha: false });
+      if (!canvas || !context) {
+        setFailed(true);
+        return;
       }
-      const index = Math.max(0, offsets.findLastIndex((offset) => offset <= position));
-      const next = offsets[index + 1] ?? element.offsetHeight - window.innerHeight;
-      const fraction = Math.min(1, Math.max(0, (position - offsets[index]) / Math.max(1, next - offsets[index])));
-      // Keep the active text anchored while its underlying scroll panel advances.
-      // A stale frame may remain visible during a seek, so use its cue's geometry.
-      const visible = visibleCue.current;
-      const limit = element.offsetHeight - window.innerHeight;
-      const visibleEnd = offsets[visible + 1] ?? limit;
-      const travel = Math.max(0, Math.min(position, visibleEnd) - (offsets[visible] ?? 0));
-      element.style.setProperty('--cue-travel', `${travel}px`);
-      const exit = 1 - Math.max(0, (fraction - 0.91) / 0.09);
-      element.style.setProperty('--cue-opacity', String(
-        modeRef.current === 'automatic' && index === visible && index < cues.length - 1 ? exit : 1,
-      ));
-      const frame = frameAtProgress(index, fraction);
-      targetFrame.current = Math.max(firstSeekFrame, frame);
+      if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+      }
+      context.drawImage(video, 0, 0);
+      canvas.dataset.frame = String(frame);
+      presentedFrame.current = frame;
+      showCue(cueAtFrame(frame));
+      element.parentElement?.style.setProperty('--journey-progress', String(frame / (filmFrames - 1)));
+      setVideoReady(true);
+    };
+
+    const watchFrames = (video: HTMLVideoElement) => {
+      if (!video.requestVideoFrameCallback || frameCallback !== null) return;
+      frameCallback = video.requestVideoFrameCallback((_now, metadata) => {
+        frameCallback = null;
+        if (disposed || player.current !== video || modeRef.current !== 'automatic' || !playbackStarted.current) return;
+        if (!video.seeking && !video.paused) {
+          const frame = Math.min(filmFrames - 1, Math.round(metadata.mediaTime * framesPerSecond));
+          paint(video, frame);
+        }
+        watchFrames(video);
+      });
+    };
+
+    const seekTo = (video: HTMLVideoElement, frame: number) => {
+      if (video.seeking || !Number.isFinite(video.duration)) return false;
+      const destination = frame / framesPerSecond;
+      if (Math.abs(video.currentTime - destination) >= 0.8 / framesPerSecond) {
+        video.currentTime = destination;
+        return false;
+      }
+      return video.readyState >= 2;
+    };
+
+    const start = (video: HTMLVideoElement, frame: number) => {
+      if (!seekTo(video, frame)) return;
+      paint(video, frame);
+      autoStartFrame.current = null;
+      video.playbackRate = cueRate(cueAtFrame(frame));
+      playbackStarted.current = true;
+      observedVideo = video;
+      watchFrames(video);
+      void video.play().catch((error: DOMException) => {
+        if (disposed || player.current !== video || modeRef.current !== 'automatic' || !playbackStarted.current) return;
+        if (error.name === 'AbortError') return;
+        setAutoplayBlocked(true);
+        changeMode('paused');
+      });
+    };
+
+    startFromGesture.current = () => {
+      const video = player.current;
+      if (video && autoStartFrame.current !== null) start(video, autoStartFrame.current);
+    };
+
+    const update = () => {
+      raf = null;
+      if (!offsets.length) return;
+      const video = player.current;
+      let position = -element.getBoundingClientRect().top;
+      let index = Math.max(0, offsets.findLastIndex((offset) => offset <= position));
+      const fractionAt = (cue: number) =>
+        Math.min(1, Math.max(0, (position - offsets[cue]) / Math.max(1, (offsets[cue + 1] ?? limit) - offsets[cue])));
+      const scrollFrame = Math.max(firstSeekFrame,
+        Math.round(cues[index].frame + fractionAt(index) * (nextFrame(index) - 1 - cues[index].frame)));
       requestedCue.current = index;
-      if (!player.current) {
-        element.parentElement?.style.setProperty('--journey-progress', String(frame / (filmFrames - 1)));
+
+      if (modeRef.current === 'automatic' && video) {
+        if (position > limit + 1 || position < -1) {
+          changeMode('manual');
+        } else {
+          if (!playbackStarted.current) start(video, autoStartFrame.current ?? scrollFrame);
+          if (playbackStarted.current && !waiting.current) {
+            if (!video.requestVideoFrameCallback && !video.paused && video.readyState >= 2) {
+              paint(video, Math.min(filmFrames - 1, Math.floor(video.currentTime * framesPerSecond)));
+            }
+            if (video.ended && video.readyState >= 2) paint(video, filmFrames - 1);
+            const displayed = presentedFrame.current ?? scrollFrame;
+            index = cueAtFrame(displayed);
+            const next = nextFrame(index);
+            const rate = cueRate(index);
+            if (video.playbackRate !== rate) video.playbackRate = rate;
+            // Interpolate only within the decoded frame. The viewport and titles
+            // stop advancing when the media clock or the decoder stalls.
+            const clock = Math.max(displayed,
+              Math.min(displayed + 0.99, video.currentTime * framesPerSecond));
+            const fraction = video.ended ? 1 : (clock - cues[index].frame) / (next - cues[index].frame);
+            const y = offsets[index] + fraction * ((offsets[index + 1] ?? limit) - offsets[index]);
+            window.scrollTo({ top: window.scrollY - position + y, behavior: 'instant' });
+            programmedY = window.scrollY;
+            position = -element.getBoundingClientRect().top;
+            if (video.ended) changeMode('finished');
+          }
+        }
+      }
+      if (modeRef.current === 'manual' && video && seekTo(video, scrollFrame)) paint(video, scrollFrame);
+      if (!video) {
+        element.parentElement?.style.setProperty('--journey-progress', String(scrollFrame / (filmFrames - 1)));
         showCue(index);
       }
-      seek();
-      if (modeRef.current === 'automatic' && motionEnabled.current && presentedFrame.current !== null) schedule();
+      const visible = visibleCue.current;
+      const visibleEnd = offsets[visible + 1] ?? limit;
+      const travel = Math.max(0, Math.min(position, visibleEnd) - offsets[visible]);
+      element.style.setProperty('--cue-travel', `${travel}px`);
+      const fade = Math.min(0.32, 0.9 / cues[visible].seconds);
+      const exit = Math.min(1, (1 - fractionAt(visible)) / fade);
+      if (modeRef.current !== 'paused') {
+        element.style.setProperty('--cue-opacity', String(
+          modeRef.current === 'automatic' && visible < cues.length - 1 ? exit : 1,
+        ));
+      }
+      if (modeRef.current === 'automatic' && playbackStarted.current && !waiting.current) schedule();
     };
+
     const schedule = () => { if (raf === null) raf = requestAnimationFrame(update); };
     scheduleFrame.current = schedule;
     const onScroll = () => {
@@ -205,14 +243,16 @@ export function useJourneyPlayback() {
       schedule();
     };
     refresh.current = () => {
-      lastTick = null;
-      automaticPosition = null;
+      if (observedVideo && observedVideo !== player.current) observedVideo.pause();
+      if (frameCallback !== null && observedVideo) observedVideo.cancelVideoFrameCallback(frameCallback);
+      frameCallback = null;
       programmedY = window.scrollY;
       schedule();
     };
     const measure = () => {
       offsets = panels.map((panel) => panel.offsetTop);
-      refresh.current();
+      limit = Math.max(0, element.offsetHeight - window.innerHeight);
+      schedule();
     };
     const observer = new ResizeObserver(measure);
     panels.forEach((panel) => observer.observe(panel));
@@ -220,12 +260,16 @@ export function useJourneyPlayback() {
     window.addEventListener('resize', measure);
     measure();
     return () => {
+      disposed = true;
+      observedVideo?.pause();
+      if (frameCallback !== null) observedVideo?.cancelVideoFrameCallback(frameCallback);
       if (raf !== null) cancelAnimationFrame(raf);
       observer.disconnect();
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', measure);
       refresh.current = () => {};
       scheduleFrame.current = () => {};
-      window.removeEventListener('resize', measure);
+      startFromGesture.current = () => {};
     };
   }, []);
 
@@ -237,7 +281,7 @@ export function useJourneyPlayback() {
       setVideoReady(false);
       showCue(requestedCue.current);
     }
-    if ((mode === 'manual' || mode === 'automatic') && enabled) showDecodedFrame();
+    scheduleFrame.current();
   }, [enabled, mode, still]);
 
   useEffect(() => {
@@ -283,8 +327,24 @@ export function useJourneyPlayback() {
     source: mediaUrl('journey', 'mp4'),
     canAnimate: !reduced && !saveData && !failed,
     staticMode: still,
-    setPosterReady, setFailed, replay, seek, showDecodedFrame,
+    phase: still ? 'manual-scrolling' : mode === 'finished' ? 'completed'
+      : mode === 'paused' ? 'paused' : mode === 'manual' ? 'manual-scrolling'
+      : !videoReady ? 'loading' : buffering ? 'buffering' : 'auto-playing',
+    autoplayBlocked,
+    setPosterReady, setFailed, replay,
+    syncMedia: () => scheduleFrame.current(),
+    waitForMedia: () => { if (modeRef.current === 'automatic') updateBuffering(true); },
+    mediaPlaying: () => {
+      updateBuffering(false);
+      scheduleFrame.current();
+    },
     explore: () => changeMode('manual'),
-    togglePause: () => changeMode(modeRef.current === 'automatic' ? 'paused' : 'automatic'),
+    togglePause: () => {
+      if (modeRef.current === 'automatic') changeMode('paused');
+      else {
+        changeMode('automatic');
+        startFromGesture.current();
+      }
+    },
   };
 }

@@ -39,7 +39,7 @@ export const framesPerSecond = 24;
 export const filmFrames = 1364;
 
 export const cues: Cue[] = [
-  { frame: 0, seconds: 4.2, chapter: 'opening', poster: 'opening', openingBeat: 'landscape' },
+  { frame: 0, seconds: 4.5, chapter: 'opening', poster: 'opening', openingBeat: 'landscape' },
   { frame: 46, seconds: 3.4, chapter: 'opening', poster: 'opening', openingBeat: 'values' },
   { frame: 69, seconds: 5, chapter: 'opening', poster: 'opening',
     title: ['A Tree of Your Own.', 'உங்களுக்கென ஒரு மரம்.'],
@@ -65,7 +65,7 @@ export const cues: Cue[] = [
   { frame: 263, seconds: 5, chapter: 'choose', poster: 'choose', title: ['It all begins with a tree.', 'அனைத்தும் ஒரு மரத்திலிருந்து தொடங்குகிறது.'],
     eyebrow: ['Choose. Subscribe. Connect.', 'தேர்வு. சந்தா. உறவு.'],
     body: ['Choose your favourite tree and explore its available plans. Each plan explains its term and how you receive its harvest.', 'விருப்பமான மரத்தைத் தேர்வுசெய்து, கிடைக்கும் திட்டங்களைப் பாருங்கள். திட்டக் காலமும் அறுவடையைப் பெறும் முறையும் ஒவ்வொரு திட்டத்திலும் உள்ளன.'], action: 'choose' },
-  { frame: 330, seconds: 3.6, chapter: 'choose', poster: 'choose', title: ['Your tree. Your choice.', 'உங்கள் மரம். உங்கள் தேர்வு.'], side: 'right', action: 'choose' },
+  { frame: 330, seconds: 3.6, chapter: 'choose', poster: 'choose', title: ['Choose Your Tree.', 'உங்கள் மரத்தைத் தேர்வுசெய்க.'], accent: ['Subscribe Annually.', 'ஆண்டுச் சந்தா பெறுங்கள்.'], side: 'right', action: 'choose' },
   { frame: 407, seconds: 6, chapter: 'choose', poster: 'identity', title: ['One tree.', 'ஒரு மரம்.'],
     accent: ['One unique identity.', 'ஒரு தனி அடையாளம்.'],
     body: ['Each listed tree has its own code. Follow your subscribed tree’s care and harvest records in its digital Tree Passport.', 'பட்டியலிலுள்ள ஒவ்வொரு மரத்திற்கும் தனிக் குறியீடு உண்டு. உங்கள் மரத்தின் பராமரிப்பு, அறுவடைப் பதிவுகளை மின்னணு மரப் பதிவேட்டில் காணுங்கள்.'], side: 'right', action: 'identity' },

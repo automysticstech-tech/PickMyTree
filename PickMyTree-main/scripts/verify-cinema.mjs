@@ -94,7 +94,7 @@ test('one persistent full-viewport film seeks forward and backward across chapte
     await seekTo(page, 1159, 1159 / 24);
     assert.equal(await page.locator('[data-journey-cue="1159"] h2 .sr-only').last().textContent(), 'The Joy of Family.');
     const finaleOffset = await page.locator('[data-journey-cue="1305"]').evaluate((panel) => (panel.offsetHeight - innerHeight) * 0.73);
-    await seekTo(page, 1305, 1363 / 24, finaleOffset);
+    await seekTo(page, 1305, 1347 / 24, finaleOffset);
     await capture(page, 'desktop-finale.png');
     await seekTo(page, 407, 407 / 24);
     assert.equal(await video.getAttribute('data-test-persistent'), 'yes');
@@ -308,12 +308,25 @@ test('the film starts on the orchard, advances unattended, pauses on input and r
     await surface.waitFor();
     assert.equal(await journey.getAttribute('data-mode'), 'automatic');
     assert.equal(await page.locator('.journey-stage').getAttribute('data-chapter'), 'opening');
-    await page.waitForTimeout(3200);
+    const native = await page.locator('.journey video').evaluate(async (video) => {
+      let seeks = 0;
+      const count = () => seeks++;
+      video.addEventListener('seeking', count);
+      const canvas = document.querySelector('.journey canvas');
+      const before = Number(canvas.dataset.frame);
+      await new Promise((resolve) => setTimeout(resolve, 2700));
+      video.removeEventListener('seeking', count);
+      return { seeks, frameDelta: Number(canvas.dataset.frame) - before, paused: video.paused };
+    });
+    assert.equal(native.seeks, 0);
+    assert.equal(native.paused, false);
+    assert(native.frameDelta >= 12, 'native playback must paint new orchard frames throughout the opening');
     assert.equal(await page.locator('.journey-stage').getAttribute('data-opening-beat'), 'landscape');
     await page.waitForFunction(() => document.querySelector('.journey-stage')?.dataset.openingBeat === 'values');
     await page.waitForFunction(() => document.querySelector('.journey-stage')?.dataset.chapter === 'story', null, { timeout: 25_000 });
     await page.keyboard.press('Escape');
     assert.equal(await journey.getAttribute('data-mode'), 'paused');
+    assert(await page.locator('.journey video').evaluate((video) => video.paused));
     const frozen = await page.evaluate(() => [window.scrollY, document.querySelector('canvas').dataset.frame]);
     await page.waitForTimeout(650);
     assert.deepEqual(await page.evaluate(() => [window.scrollY, document.querySelector('canvas').dataset.frame]), frozen);
@@ -335,7 +348,7 @@ test('the finale stops without looping and replay returns to the drone opening',
     await page.locator('canvas.journey-video-ready').waitFor();
     await page.locator('.journey-rail a[href="#closing"]').click();
     const travel = await page.locator('[data-journey-cue="1305"]').evaluate((panel) => panel.offsetHeight - innerHeight);
-    await seekTo(page, 1305, 1363 / 24, travel * 0.9);
+    await seekTo(page, 1305, 1357 / 24, travel * 0.9);
     await page.getByRole('button', { name: 'Resume cinematic journey' }).click();
     const replay = page.getByRole('button', { name: 'Replay cinematic journey' });
     await replay.waitFor();
@@ -377,5 +390,35 @@ test('touching the mobile film and backgrounding the tab stop automatic movement
     await page.getByRole('link', { name: /Skip film/ }).click();
     await page.waitForURL('**/adopt');
     await page.locator('.journey').waitFor({ state: 'detached' });
+  });
+});
+
+test('autoplay rejection leaves a visible frame and can start from a user gesture', async () => {
+  await withPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, async (page) => {
+    await page.addInitScript(() => {
+      const play = HTMLMediaElement.prototype.play;
+      let tapped = false;
+      document.addEventListener('click', (event) => {
+        if (event.target instanceof Element && event.target.closest('[data-journey-playback]')) {
+          tapped = event.isTrusted && navigator.userActivation.isActive;
+        }
+      }, true);
+      HTMLMediaElement.prototype.play = function () {
+        if (this.matches('.journey-decoder') && !tapped) {
+          return Promise.reject(new DOMException('Autoplay requires a gesture', 'NotAllowedError'));
+        }
+        return play.call(this);
+      };
+    });
+    await page.goto(origin, { waitUntil: 'domcontentloaded' });
+    await page.locator('.journey[data-phase="paused"]').waitFor();
+    const frame = await page.locator('canvas.journey-video-ready').getAttribute('data-frame');
+    const resume = page.getByRole('button', { name: 'Resume cinematic journey' });
+    assert.equal(await resume.getAttribute('title'), 'Press to start the film');
+    await resume.tap();
+    await page.waitForFunction((initial) => {
+      const video = document.querySelector('.journey video');
+      return !video.paused && Number(document.querySelector('canvas').dataset.frame) > Number(initial);
+    }, frame);
   });
 });

@@ -24,7 +24,7 @@ function Words({ text, delay = 0 }: { text: string; delay?: number }) {
   return <><span className="sr-only">{text}</span><span aria-hidden="true">
     {text.split(/\s+/u).map((word, index) => (
       <span className="journey-word-mask" key={index}>
-        <span className="journey-word" style={{ animationDelay: `${delay + Math.min(index, 10) * 52}ms` }}>{word}</span>
+        <span className="journey-word" style={{ animationDelay: `${delay + Math.min(index, 6) * 145}ms` }}>{word}</span>
         {'\u00a0'}
       </span>
     ))}
@@ -148,7 +148,7 @@ export default function HomePage() {
   const film = useJourneyPlayback();
   const cue = cues[film.active];
   return (
-    <div className={`cinema journey${film.staticMode ? ' journey-static' : ''}`} lang={language} data-mode={film.mode} data-frame-ready={film.videoReady}>
+    <div className={`cinema journey${film.staticMode ? ' journey-static' : ''}`} lang={language} data-mode={film.mode} data-phase={film.phase} data-frame-ready={film.videoReady}>
       <div className="journey-stage" data-chapter={cue.chapter} data-opening-beat={cue.openingBeat} data-side={cue.side ?? 'left'}>
         {cue.preserveGroup && <div className="journey-portrait-backdrop" aria-hidden="true"
           style={{ backgroundImage: `url("${mediaUrl(cue.poster, 'webp')}")` }} />}
@@ -157,9 +157,13 @@ export default function HomePage() {
           sizes="100vw" fetchPriority="high" onLoad={() => film.setPosterReady(true)} onError={() => film.setPosterReady(true)} />
         <canvas ref={film.surface} className={film.videoReady ? 'journey-video-ready' : ''} aria-hidden="true" />
         {film.enabled && <video src={film.source} ref={film.player} className="journey-decoder"
-          muted playsInline preload="metadata" aria-hidden="true"
-          onLoadedMetadata={film.seek}
-          onSeeked={film.showDecodedFrame}
+          muted playsInline preload={film.mode === 'automatic' ? 'auto' : 'metadata'} aria-hidden="true"
+          onLoadedMetadata={film.syncMedia}
+          onLoadedData={film.syncMedia}
+          onSeeked={film.syncMedia}
+          onWaiting={film.waitForMedia}
+          onPlaying={film.mediaPlaying}
+          onEnded={film.syncMedia}
           onError={() => film.setFailed(true)} />}
         <div className="journey-shade" />
         <ChapterNavigation current={cue.chapter} explore={film.explore} />
@@ -173,7 +177,8 @@ export default function HomePage() {
             ? <button type="button" data-journey-playback onClick={film.replay} aria-label={t('Replay cinematic journey', 'திரைப்படப் பயணத்தை மீண்டும் தொடங்குங்கள்')}>
               <RotateCcw size={16} aria-hidden="true" />
             </button>
-            : <button type="button" data-journey-playback onClick={film.togglePause}
+            : <button type="button" data-journey-playback
+              title={film.autoplayBlocked ? t('Press to start the film', 'திரைப்படத்தைத் தொடங்க அழுத்தவும்') : undefined} onClick={film.togglePause}
               aria-label={film.mode === 'automatic' ? t('Pause cinematic journey', 'திரைப்படப் பயணத்தை இடைநிறுத்துங்கள்') : t('Resume cinematic journey', 'திரைப்படப் பயணத்தைத் தொடருங்கள்')}>
               {film.mode === 'automatic' ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
             </button>)}

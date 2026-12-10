@@ -292,7 +292,7 @@
 .journey-panel-closing:last-child h2 { font-size: clamp(3rem, 6.4vw, 6.4rem); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .journey:is([data-mode="paused"], [data-mode="automatic"][data-frame-ready="false"])
+  .journey:is([data-phase="paused"], [data-phase="buffering"], [data-phase="loading"])
     .is-current :is(.journey-word, .journey-word-mask, .journey-body, .journey-actions, .journey-kicker, .journey-brand, .journey-values > span) {
     animation-play-state: paused;
   }
@@ -335,7 +335,7 @@
   opacity: var(--cue-opacity, 1);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .journey:not(.journey-static) .is-current .journey-word { animation-duration: 1.15s; }
+  .journey:not(.journey-static) .is-current .journey-word { animation-duration: 1.35s; }
   .journey:not(.journey-static) .journey-align-lower.is-current .journey-word { animation-name: journey-soft-title; }
   @keyframes journey-soft-title {
     from { opacity: 0; transform: translateY(.19em); }
