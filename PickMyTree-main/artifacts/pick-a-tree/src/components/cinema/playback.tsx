@@ -10,12 +10,16 @@ const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
 type JourneyMode = 'automatic' | 'manual' | 'paused' | 'finished';
 let autoIntroduced = false;
 
-function readingTime(index: number) {
-  if (index === 0) return 7200;
+function frameAtProgress(index: number, progress: number) {
   const cue = cues[index];
-  const words = [cue.eyebrow, cue.title, cue.middle, cue.accent, cue.body]
-    .reduce((count, line) => count + (line?.[0].split(/\s+/u).length ?? 0), 0);
-  return Math.max(3500, 1800 + words * 310);
+  const end = (cues[index + 1]?.frame ?? filmFrames) - 1;
+  const duration = (end - cue.frame) / framesPerSecond;
+  // Preserve motion near its native speed and use the remaining reading time
+  // as a deliberate hold. Ease into the held frame without a visible jump.
+  const motion = Math.min(1, duration / (cue.seconds * 0.83));
+  const time = Math.min(1, progress / motion);
+  const eased = time < 0.82 ? time / 0.91 : 1 - ((1 - time) ** 2) / (0.36 * 0.91);
+  return Math.round(cue.frame + eased * (end - cue.frame));
 }
 
 function cueAtFrame(frame: number) {
@@ -43,6 +47,7 @@ export function useJourneyPlayback() {
   });
   const modeRef = useRef(mode);
   const [replayCount, setReplayCount] = useState(0);
+  const scheduleFrame = useRef<() => void>(() => {});
   const refresh = useRef<() => void>(() => {});
   const [reduced, setReduced] = useState(() => window.matchMedia(reducedMotionQuery).matches);
   const saveData = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
@@ -117,7 +122,10 @@ export function useJourneyPlayback() {
           context.drawImage(video, 0, 0);
           canvas.dataset.frame = String(frame);
           presentedFrame.current = frame;
-          showCue(index);
+          if (visibleCue.current !== index) {
+            showCue(index);
+            scheduleFrame.current();
+          }
           track.current?.parentElement?.style.setProperty('--journey-progress', String(frame / (filmFrames - 1)));
           if (previous === null) {
             setVideoReady(true);
@@ -156,7 +164,7 @@ export function useJourneyPlayback() {
           // both at the previous picture until the decoder catches up.
           const distance = Math.max(1, next - offsets[index]);
           automaticPosition = Math.min(limit, (automaticPosition ?? position) +
-            distance * Math.min(40, now - lastTick) / readingTime(index));
+            distance * Math.min(40, now - lastTick) / (cues[index].seconds * 1000));
           window.scrollTo({ top: window.scrollY - position + automaticPosition, behavior: 'instant' });
           programmedY = window.scrollY;
           position = -element.getBoundingClientRect().top;
@@ -169,9 +177,18 @@ export function useJourneyPlayback() {
       const index = Math.max(0, offsets.findLastIndex((offset) => offset <= position));
       const next = offsets[index + 1] ?? element.offsetHeight - window.innerHeight;
       const fraction = Math.min(1, Math.max(0, (position - offsets[index]) / Math.max(1, next - offsets[index])));
-      const start = cues[index].frame;
-      const end = (cues[index + 1]?.frame ?? filmFrames) - 1;
-      const frame = Math.round(start + fraction * (end - start));
+      // Keep the active text anchored while its underlying scroll panel advances.
+      // A stale frame may remain visible during a seek, so use its cue's geometry.
+      const visible = visibleCue.current;
+      const limit = element.offsetHeight - window.innerHeight;
+      const visibleEnd = offsets[visible + 1] ?? limit;
+      const travel = Math.max(0, Math.min(position, visibleEnd) - (offsets[visible] ?? 0));
+      element.style.setProperty('--cue-travel', `${travel}px`);
+      const exit = 1 - Math.max(0, (fraction - 0.91) / 0.09);
+      element.style.setProperty('--cue-opacity', String(
+        modeRef.current === 'automatic' && index === visible && index < cues.length - 1 ? exit : 1,
+      ));
+      const frame = frameAtProgress(index, fraction);
       targetFrame.current = Math.max(firstSeekFrame, frame);
       requestedCue.current = index;
       if (!player.current) {
@@ -182,6 +199,7 @@ export function useJourneyPlayback() {
       if (modeRef.current === 'automatic' && motionEnabled.current && presentedFrame.current !== null) schedule();
     };
     const schedule = () => { if (raf === null) raf = requestAnimationFrame(update); };
+    scheduleFrame.current = schedule;
     const onScroll = () => {
       if (modeRef.current === 'automatic' && Math.abs(window.scrollY - programmedY) > 1) changeMode('manual');
       schedule();
@@ -206,6 +224,7 @@ export function useJourneyPlayback() {
       observer.disconnect();
       window.removeEventListener('scroll', onScroll);
       refresh.current = () => {};
+      scheduleFrame.current = () => {};
       window.removeEventListener('resize', measure);
     };
   }, []);

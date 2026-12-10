@@ -54,7 +54,7 @@ test('one persistent full-viewport film seeks forward and backward across chapte
     });
     await page.goto(origin, { waitUntil: 'domcontentloaded' });
     const heading = page.getByRole('heading', { level: 1 });
-    assert.match(await heading.textContent(), /A tree of your own/);
+    assert.match(await heading.textContent(), /A Tree of Your Own/);
     const video = page.locator('.journey video');
     await page.locator('canvas.journey-video-ready').waitFor();
     assert.equal(await video.count(), 1);
@@ -72,26 +72,31 @@ test('one persistent full-viewport film seeks forward and backward across chapte
       Math.round(stage.getBoundingClientRect().width) === document.documentElement.clientWidth,
       Math.round(stage.getBoundingClientRect().height) === window.innerHeight,
     ]), [true, true]);
+    await seekTo(page, 69, 69 / 24);
     assert.equal(await heading.locator('.journey-word').first().evaluate((node) => getComputedStyle(node).animationName), 'journey-reveal');
     await video.evaluate((node) => node.dataset.testPersistent = 'yes');
     await capture(page, 'desktop-opening.png');
     await page.locator('.journey-rail a[href="#growth"]').click();
-    await seekTo(page, 6, 503 / 24);
+    await seekTo(page, 503, 503 / 24);
     assert.equal(await page.locator('.journey-rail [aria-current]').getAttribute('href'), '#growth');
-    await seekTo(page, 10, 569 / 24);
+    await seekTo(page, 569, 569 / 24);
     await capture(page, 'desktop-growth.png');
-    await seekTo(page, 11, 593 / 24);
+    await seekTo(page, 593, 593 / 24);
     assert.equal(await page.locator('.journey-rail [aria-current]').getAttribute('href'), '#growth');
     await capture(page, 'desktop-flowering.png');
-    await seekTo(page, 7, 516 / 24);
-    await seekTo(page, 15, 788 / 24);
+    await seekTo(page, 516, 516 / 24);
+    await seekTo(page, 788, 788 / 24);
     await capture(page, 'desktop-orchard-visit.png');
-    await seekTo(page, 20, 1124 / 24);
+    await seekTo(page, 1124, 1124 / 24);
     await capture(page, 'desktop-delivery.png');
-    const finaleOffset = await page.locator('#closing').evaluate((panel) => (panel.offsetHeight - innerHeight) * 0.73);
-    await seekTo(page, 22, 1347 / 24, finaleOffset);
+    await seekTo(page, 1076, 1076 / 24);
+    assert.equal(await page.getByRole('link', { name: 'View delivery updates' }).getAttribute('href'), '/portal');
+    await seekTo(page, 1159, 1159 / 24);
+    assert.equal(await page.locator('[data-journey-cue="1159"] h2 .sr-only').last().textContent(), 'The Joy of Family.');
+    const finaleOffset = await page.locator('[data-journey-cue="1305"]').evaluate((panel) => (panel.offsetHeight - innerHeight) * 0.73);
+    await seekTo(page, 1305, 1363 / 24, finaleOffset);
     await capture(page, 'desktop-finale.png');
-    await seekTo(page, 5, 407 / 24);
+    await seekTo(page, 407, 407 / 24);
     assert.equal(await video.getAttribute('data-test-persistent'), 'yes');
     const surface = page.locator('canvas.journey-video-ready');
     await page.getByRole('button', { name: 'Resume cinematic journey' }).click();
@@ -117,15 +122,24 @@ test('mobile uses the native-size master derivative, chapter menu, and Tamil wor
     assert.equal(await heading.locator('.journey-word').first().textContent(), 'உங்களுக்கென');
     assert.equal(await page.locator('html').getAttribute('lang'), 'ta');
     await page.locator('canvas.journey-video-ready').waitFor();
+    await seekTo(page, 69, 69 / 24);
     await capture(page, 'mobile-tamil.png');
     await page.locator('.journey-menu summary').click();
     await page.locator('.journey-menu a[href="#growth"]').click();
     assert.equal(await page.locator('.journey-menu').getAttribute('open'), null);
-    await seekTo(page, 10, 569 / 24);
+    await seekTo(page, 569, 569 / 24);
     await hasNoHorizontalOverflow(page);
     await page.locator('.journey video').evaluate((video) => video.dataset.testPersistent = 'yes');
+    await seekTo(page, 1159, 1159 / 24);
+    await page.locator('.journey-portrait-backdrop').waitFor();
+    assert.equal(await page.locator('[data-journey-cue="1159"] h2 .sr-only').first().textContent(), 'இயற்கையின் சுவை…');
+    assert(await page.locator('.journey-stage canvas').evaluate((canvas) => {
+      const bounds = canvas.getBoundingClientRect();
+      return Math.round(bounds.width) === document.documentElement.clientWidth && bounds.height < window.innerHeight * 0.65;
+    }));
+    await hasNoHorizontalOverflow(page);
     await page.setViewportSize({ width: 850, height: 670 });
-    await seekTo(page, 10, 569 / 24);
+    await seekTo(page, 569, 569 / 24);
     assert.equal(await page.locator('.journey video').getAttribute('data-test-persistent'), 'yes');
     await page.setViewportSize({ width: 320, height: 670 });
     await hasNoHorizontalOverflow(page);
@@ -248,18 +262,15 @@ test('rapid reversals keep a visible frame and settle on the final scroll target
     await page.locator('canvas.journey-video-ready').waitFor();
     await page.mouse.move(960, 540);
     const beforeWheel = await page.evaluate(() => window.scrollY);
-    await page.mouse.wheel(0, 400);
-    await page.waitForFunction((start) => {
-      const track = document.querySelector('.journey-track');
-      const next = track.querySelector('[data-journey-cue="1"]').offsetTop;
-      const expected = Math.round(-track.getBoundingClientRect().top / next * 83);
-      return window.scrollY >= start + 390 && Math.abs(Number(document.querySelector('canvas').dataset.frame) - expected) <= 1;
-    }, beforeWheel);
+    await page.mouse.wheel(0, 180);
+    await page.waitForFunction((start) => window.scrollY >= start + 170 &&
+      Number(document.querySelector('canvas').dataset.frame) > 8 &&
+      document.querySelector('.journey').dataset.mode === 'manual', beforeWheel);
     const forward = await page.evaluate(() => [window.scrollY, Number(document.querySelector('canvas').dataset.frame)]);
-    await page.mouse.wheel(0, -250);
-    await page.waitForFunction(([position, frame]) => window.scrollY < position - 240 &&
+    await page.mouse.wheel(0, -150);
+    await page.waitForFunction(([position, frame]) => window.scrollY < position - 140 &&
       Number(document.querySelector('canvas')?.dataset.frame) < frame, forward);
-    await seekTo(page, 10, 569 / 24);
+    await seekTo(page, 569, 569 / 24);
     const observed = await page.evaluate(async () => {
       const canvas = document.querySelector('.journey canvas');
       const video = document.querySelector('.journey video');
@@ -268,7 +279,7 @@ test('rapid reversals keep a visible frame and settle on the final scroll target
         duringSeeks.push({ frame: Number(canvas.dataset.frame), visible: getComputedStyle(canvas).visibility });
       };
       video.addEventListener('seeking', observe);
-      for (const cue of [22, 0, 18, 5, 20, 7, 15]) {
+      for (const cue of [1305, 0, 1005, 407, 1124, 516, 788]) {
         const panel = document.querySelector(`[data-journey-cue="${cue}"]`);
         window.scrollTo({ top: window.scrollY + panel.getBoundingClientRect().top + 1, behavior: 'instant' });
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -279,12 +290,12 @@ test('rapid reversals keep a visible frame and settle on the final scroll target
     });
     assert.deepEqual([observed.width, observed.height], [1280, 720]);
     assert(observed.duringSeeks.every(({ frame, visible }) => Number.isFinite(frame) && visible === 'visible'));
-    await seekTo(page, 15, 788 / 24);
+    await seekTo(page, 788, 788 / 24);
     await capture(page, 'desktop-retina-orchard.png');
     await page.reload({ waitUntil: 'load' });
     await page.locator('canvas.journey-video-ready').waitFor();
     assert.equal(await page.locator('.journey').getAttribute('data-mode'), 'manual');
-    await seekTo(page, 5, 407 / 24);
+    await seekTo(page, 407, 407 / 24);
   });
 });
 
@@ -297,6 +308,9 @@ test('the film starts on the orchard, advances unattended, pauses on input and r
     await surface.waitFor();
     assert.equal(await journey.getAttribute('data-mode'), 'automatic');
     assert.equal(await page.locator('.journey-stage').getAttribute('data-chapter'), 'opening');
+    await page.waitForTimeout(3200);
+    assert.equal(await page.locator('.journey-stage').getAttribute('data-opening-beat'), 'landscape');
+    await page.waitForFunction(() => document.querySelector('.journey-stage')?.dataset.openingBeat === 'values');
     await page.waitForFunction(() => document.querySelector('.journey-stage')?.dataset.chapter === 'story', null, { timeout: 25_000 });
     await page.keyboard.press('Escape');
     assert.equal(await journey.getAttribute('data-mode'), 'paused');
@@ -305,7 +319,7 @@ test('the film starts on the orchard, advances unattended, pauses on input and r
     assert.deepEqual(await page.evaluate(() => [window.scrollY, document.querySelector('canvas').dataset.frame]), frozen);
     await page.getByRole('button', { name: 'Resume cinematic journey' }).click();
     await page.waitForFunction(([scroll, frame]) => window.scrollY > scroll &&
-      Number(document.querySelector('canvas').dataset.frame) > Number(frame), frozen);
+      Number(document.querySelector('canvas').dataset.frame) >= Number(frame), frozen);
     await page.mouse.move(850, 450);
     await page.mouse.wheel(0, 180);
     await page.waitForFunction(() => document.querySelector('.journey')?.dataset.mode === 'manual');
@@ -320,8 +334,8 @@ test('the finale stops without looping and replay returns to the drone opening',
     await page.goto(origin, { waitUntil: 'domcontentloaded' });
     await page.locator('canvas.journey-video-ready').waitFor();
     await page.locator('.journey-rail a[href="#closing"]').click();
-    const travel = await page.locator('#closing').evaluate((panel) => panel.offsetHeight - innerHeight);
-    await seekTo(page, 22, 1357 / 24, travel * 0.9);
+    const travel = await page.locator('[data-journey-cue="1305"]').evaluate((panel) => panel.offsetHeight - innerHeight);
+    await seekTo(page, 1305, 1363 / 24, travel * 0.9);
     await page.getByRole('button', { name: 'Resume cinematic journey' }).click();
     const replay = page.getByRole('button', { name: 'Replay cinematic journey' });
     await replay.waitFor();

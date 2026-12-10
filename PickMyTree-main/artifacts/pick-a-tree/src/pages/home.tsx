@@ -100,12 +100,12 @@ function BrandTitle({ closing = false }: { closing?: boolean }) {
 
 function Panel({ cue, index, current, explore, replayCount }: { cue: Cue; index: number; current: boolean; explore: () => void; replayCount: number }) {
   const { t } = useSiteLanguage();
-  const first = cue.chapter === 'opening';
-  const last = cue.chapter === 'closing';
-  const startsChapter = first || cues[index - 1]?.chapter !== cue.chapter;
+  const first = cue.action === 'opening';
+  const last = cue.action === 'closing';
+  const startsChapter = cues[index - 1]?.chapter !== cue.chapter;
   const Heading = first ? 'h1' : 'h2';
   let opening: ReactNode;
-  if (first) {
+  if (cue.openingBeat === 'values') {
     const values = [t('Nature.', 'இயற்கை.'), t('Family.', 'குடும்பம்.'), t('Health.', 'ஆரோக்கியம்.'), t('Trust.', 'நம்பிக்கை.')];
     opening = <p className="journey-values">
       <span className="sr-only">{values.join(' ')}</span>
@@ -113,18 +113,18 @@ function Panel({ cue, index, current, explore, replayCount }: { cue: Cue; index:
     </p>;
   }
   return (
-    <section id={startsChapter ? cue.chapter : undefined} data-journey-cue={index}
-      aria-labelledby={`journey-heading-${index}`}
-      className={`journey-panel journey-panel-${cue.chapter} journey-align-${cue.side ?? 'left'}${current ? ' is-current' : ''}`}>
-      <div className="journey-copy" key={first ? replayCount : undefined}>
+    <section id={startsChapter ? cue.chapter : undefined} data-journey-cue={cue.frame}
+      aria-labelledby={cue.title ? `journey-heading-${index}` : undefined}
+      className={`journey-panel journey-panel-${cue.chapter}${cue.openingBeat ? ` journey-opening-${cue.openingBeat}` : ''} journey-align-${cue.side ?? 'left'}${current ? ' is-current' : ''}`}>
+      <div className="journey-copy" key={cue.chapter === 'opening' ? replayCount : undefined}>
         {cue.eyebrow && <p className="journey-kicker">{t(...cue.eyebrow)}</p>}
         {opening}
         {(first || last) && <BrandTitle closing={last} />}
-        <Heading id={`journey-heading-${index}`}>
+        {cue.title && <Heading id={`journey-heading-${index}`}>
           <Words text={t(...cue.title)} />
           {cue.middle && <span className="journey-heading-line"><Words text={t(...cue.middle)} delay={210} /></span>}
           {cue.accent && <em><Words text={t(...cue.accent)} delay={cue.middle ? 420 : 180} /></em>}
-        </Heading>
+        </Heading>}
         {cue.body && <p className="journey-body">{t(...cue.body)}</p>}
         {cue.action === 'identity' && <TreeProfile />}
         <FilmActions cue={cue} explore={explore} />
@@ -149,7 +149,9 @@ export default function HomePage() {
   const cue = cues[film.active];
   return (
     <div className={`cinema journey${film.staticMode ? ' journey-static' : ''}`} lang={language} data-mode={film.mode} data-frame-ready={film.videoReady}>
-      <div className="journey-stage" data-chapter={cue.chapter} data-side={cue.side ?? 'left'}>
+      <div className="journey-stage" data-chapter={cue.chapter} data-opening-beat={cue.openingBeat} data-side={cue.side ?? 'left'}>
+        {cue.preserveGroup && <div className="journey-portrait-backdrop" aria-hidden="true"
+          style={{ backgroundImage: `url("${mediaUrl(cue.poster, 'webp')}")` }} />}
         <img className="journey-poster" src={mediaUrl(film.poster, 'webp')} alt="" decoding="async"
           srcSet={film.poster === 'opening' ? `${mediaUrl('opening-mobile', 'webp')} 720w, ${mediaUrl('opening', 'webp')} 1280w` : undefined}
           sizes="100vw" fetchPriority="high" onLoad={() => film.setPosterReady(true)} onError={() => film.setPosterReady(true)} />

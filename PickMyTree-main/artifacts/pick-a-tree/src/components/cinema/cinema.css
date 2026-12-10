@@ -261,10 +261,10 @@
     animation: journey-reveal .9s .22s ease-out both;
   }
   .journey:not(.journey-static) .journey-panel-opening.is-current .journey-brand {
-    animation: journey-reveal .9s 1.65s ease-out both;
+    animation: journey-reveal 1.25s ease-out both;
   }
   .journey:not(.journey-static) .journey-panel-opening.is-current .journey-word-mask {
-    animation: journey-reveal .95s 1.9s ease-out both;
+    animation: journey-reveal 1.2s .65s ease-out both;
   }
   .journey:not(.journey-static) .journey-panel-opening.is-current .journey-values > span:not(.sr-only) {
     animation: journey-value 2.6s ease-out both;
@@ -289,7 +289,7 @@
 }
 
 .journey-heading-line { display: block; }
-.journey-panel-closing h2 { font-size: clamp(3rem, 6.4vw, 6.4rem); }
+.journey-panel-closing:last-child h2 { font-size: clamp(3rem, 6.4vw, 6.4rem); }
 
 @media (prefers-reduced-motion: no-preference) {
   .journey:is([data-mode="paused"], [data-mode="automatic"][data-frame-ready="false"])
@@ -310,5 +310,54 @@
     transform: scaleX(var(--journey-progress, 0));
     transform-origin: left;
     pointer-events: none;
+  }
+}
+
+.journey-stage[data-opening-beat="landscape"] .journey-shade {
+  background: linear-gradient(#061a105e, transparent 24%, transparent 84%, #061a1050);
+}
+.journey-stage[data-side="lower"] .journey-shade {
+  background: linear-gradient(0deg, #061a10e0, #061a1044 26%, transparent 48%, transparent 84%, #061a104d);
+}
+.journey-align-lower { align-items: end; }
+.journey-align-lower h2 { font-size: clamp(2.2rem, 4vw, 3.75rem); }
+.journey[lang="ta"] .journey-align-lower h2 { font-size: clamp(1.65rem, 3.4vw, 3.3rem); }
+.journey-panel-story h2 { font-size: clamp(2.6rem, 5.35vw, 5.8rem); }
+.journey-opening-values .journey-values { gap: .12em .45em; }
+.journey-opening-values .journey-values > span:not(.sr-only) {
+  font: 600 clamp(2.2rem, 5vw, 5rem)/1.4 "Orchard Serif", Georgia, serif;
+}
+.journey[lang="ta"] .journey-opening-values .journey-values > span:not(.sr-only) {
+  font-family: "Orchard Tamil", sans-serif;
+}
+.journey:not(.journey-static) .journey-panel.is-current:not(:last-child) .journey-copy {
+  translate: 0 var(--cue-travel, 0px);
+  opacity: var(--cue-opacity, 1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .journey:not(.journey-static) .is-current .journey-word { animation-duration: 1.15s; }
+  .journey:not(.journey-static) .journey-align-lower.is-current .journey-word { animation-name: journey-soft-title; }
+  @keyframes journey-soft-title {
+    from { opacity: 0; transform: translateY(.19em); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+.journey-portrait-backdrop { display: none; }
+@media (max-width: 767px) and (max-aspect-ratio: 4/5) {
+  .journey-portrait-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background-position: center;
+    background-size: cover;
+    opacity: .2;
+    filter: blur(20px);
+  }
+  .journey-stage:has(.journey-portrait-backdrop) > :is(img, canvas) {
+    top: 43%;
+    bottom: auto;
+    height: min(61dvh, 79vw);
+    translate: 0 -50%;
   }
 }
