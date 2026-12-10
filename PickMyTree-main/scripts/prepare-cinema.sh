@@ -11,10 +11,11 @@ customer=$2
 growth=$3
 harvest=$4
 delivery=$5
-out="$(cd "$(dirname "$0")/.." && pwd)/artifacts/pick-a-tree/public/cinema"
+app="$(cd "$(dirname "$0")/.." && pwd)/artifacts/pick-a-tree"
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
-mkdir -p "$out"
+out="$scratch/web"
+mkdir -p "$out" "$app/public/cinema"
 
 # Lift shadows gently and match the sunlight across shots. Preserve luma in the
 # warm highlight adjustment and leave skin-tone hues unshifted.
@@ -46,8 +47,8 @@ shot doorstep "$delivery" 119 154
 shot family "$delivery" 154 300
 shot closing "$delivery" 300 359
 
-names=(opening story choose identity growth care bloom tracking visit harvest delivery doorstep family closing)
-poster_times=(0.75 1.2 2.5 2.0 2.8 0.55 0.70 0.65 1.75 2.8 2.15 0.60 2.70 1.20)
+names=(opening story choose identity growth bloom care tracking visit harvest delivery doorstep family closing)
+poster_times=(0.75 1.2 2.5 2.0 2.8 0.70 0.55 0.65 1.75 2.8 2.15 0.60 2.70 1.20)
 for index in "${!names[@]}"; do
   name=${names[$index]}
   printf "file '%s.mp4'\n" "$name" >> "$scratch/timeline.txt"
@@ -82,3 +83,12 @@ for profile in desktop mobile; do
     -g 8 -keyint_min 8 -pix_fmt yuv420p -color_primaries bt709 -color_trc bt709 -colorspace bt709 \
     -movflags +faststart "$out/journey-$profile.mp4"
 done
+
+# Version the entire release so both web encodes and every fallback share one cache key.
+revision=$(cd "$out" && sha256sum -- *.mp4 *.webp | sha256sum | cut -c1-16)
+release="$app/public/cinema/$revision"
+if [ ! -d "$release" ]; then
+  mv -- "$out" "$release"
+fi
+printf '{ "revision": "%s" }\n' "$revision" > "$app/src/lib/cinema-release.json"
+printf 'Cinema release %s\n' "$revision"

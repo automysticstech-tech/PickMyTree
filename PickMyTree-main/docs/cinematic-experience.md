@@ -12,7 +12,7 @@ Public branding and illustrative images now draw from supplied footage. The publ
 
 ## Supplied footage and edit
 
-The full-film attachments exceeded the 32 MiB Cloud attachment transfer limit. This edition uses all five accessible supporting clips, including the newly supplied **Harvesting and delivering fresh** footage. Original clips remain in the attachments. The 640 × 360 selection source is conformed to the timeline canvas without claiming recovered detail. The master and both web derivatives are 24 fps with 1,364 frames and a duration of 56.833 seconds.
+This edition was rebuilt from the five clips uploaded with the refinement brief. Each latest upload has the same SHA-256 as its previously supplied counterpart. There is no separate master in the latest upload. The originals remain in the attachments, and the sequence was assembled from those originals. The 640 × 360 selection source is conformed to the timeline canvas without claiming recovered detail. The master and both web derivatives are 24 fps with 1,364 frames and a duration of 56.833 seconds.
 
 | Visual | Supporting clip | Source time in seconds | Timeline time in seconds |
 | --- | --- | --- | --- |
@@ -21,8 +21,8 @@ The full-film attachments exceeded the 32 MiB Cloud attachment transfer limit. T
 | Customer selection and subscription | Customer selecting | 0.000–6.000 | 10.958–16.958 |
 | Wooden QR tag | Family selecting | 10.958–14.958 | 16.958–20.958 |
 | Seed, roots, shoot and canopy | Growth and maintenance | 1.167–4.917 | 20.958–24.708 |
-| Professional care | Growth and maintenance | 4.917–7.417 | 24.708–27.208 |
-| Flowering and fruit | Growth and maintenance | 7.417–10.500, with a slower hold from 9.958 | 27.208–31.375 |
+| Flowering and fruit | Growth and maintenance | 7.417–10.500, with a slower hold from 9.958 | 24.708–28.875 |
+| Professional care | Growth and maintenance | 4.917–7.417 | 28.875–31.375 |
 | Digital tracking | Growth and maintenance | 10.500–11.958 | 31.375–32.833 |
 | Orchard visit | Family visiting and harvesting | 2.958–6.792 | 32.833–36.667 |
 | Seasonal harvest | Family visiting and harvesting | 6.792–12.000 | 36.667–41.875 |
@@ -54,7 +54,7 @@ pnpm install --frozen-lockfile
 PORT=3000 BASE_PATH=/ pnpm run build
 ```
 
-Serve `artifacts/pick-a-tree/dist/public` with an SPA fallback and route `/api` to Express. Serve `/cinema/` as static assets with HTTP byte ranges enabled. Compress text assets over HTTP and revalidate the stable media filenames between releases. Set `VITE_PUBLIC_ORIGIN` to the approved HTTPS origin for canonical and social metadata. Continue using the existing service and database configuration.
+Serve `artifacts/pick-a-tree/dist/public` with an SPA fallback and route `/api` to Express. Serve `/cinema/` as static assets with HTTP byte ranges enabled. Compress text assets over HTTP and serve HTML and the service entry point with revalidation. Media under a revision directory can be cached immutably. Set `VITE_PUBLIC_ORIGIN` to the approved HTTPS origin for canonical and social metadata. Continue using the existing service and database configuration.
 
 ```bash
 CINEMA_URL=http://127.0.0.1:3002 \
@@ -66,8 +66,33 @@ node --test scripts/verify-cinema.mjs
 
 Use a locally served browser preview with the same-origin API proxy. The visit form browser test intercepts its response to avoid creating a record. Live OTP, payments, and physical-device tests require the corresponding environment or devices.
 
+## Replaced media and cache behavior
+
+The media release is `ffd6b8ee63eed644`. Its revision is derived from the checksums of both films and every poster. The generated manifest drives the HTML preload, runtime media selector, reduced-motion posters, shared brand imagery, and social preview. The production build contains the two MP4s under `artifacts/pick-a-tree/dist/public/cinema/ffd6b8ee63eed644/`.
+
+| Retired URL | Current URL |
+| --- | --- |
+| `/cinema/journey-desktop.mp4` | `/cinema/ffd6b8ee63eed644/journey-desktop.mp4` |
+| `/cinema/journey-mobile.mp4` | `/cinema/ffd6b8ee63eed644/journey-mobile.mp4` |
+| `/cinema/opening.webp` and `/cinema/opening-mobile.webp` | The corresponding names under `/cinema/ffd6b8ee63eed644/` |
+| Every other flat `/cinema/*.webp` fallback and supporting still | The corresponding name under `/cinema/ffd6b8ee63eed644/` |
+
+An HTTP byte-range request at a nonzero offset returned 206. Browser requests verified the release path and the appropriate desktop or mobile encode. The local app has no service-worker registration. Public CDN behavior is outside the local preview.
+
+### Source verification
+
+SHA-256 values below are abbreviated for readability. The comparison used complete hashes.
+
+| Source clip | Source duration | Source dimensions | SHA-256 prefix |
+| --- | --- | --- | --- |
+| Family selecting | 15.040 s | 1280 × 720 | `80ee0b84d35f` |
+| Customer selecting | 10.027 s | 640 × 360 | `8601acdb3e5a` |
+| Growth and maintenance | 15.040 s | 1280 × 720 | `7e2dc53df112` |
+| Family visiting and harvesting | 15.040 s | 1280 × 720 | `a30450449bc7` |
+| Harvesting and delivering fresh | 15.040 s | 1280 × 720 | `37ab78e23f65` |
+
 ## Validation
 
-The workspace typecheck and production build passed. Five Chromium scenarios passed against the production preview. They exercised one persistent video, bidirectional frame seeking across chapters, Tamil motion typography, both mobile layouts, the chapter menu, reduced-motion and error fallbacks, the visit enquiry contract, the catalogue, and protected-route entry. The seventeen database-backed verification groups for schemes, owner access, and customer service also passed. An HTTP byte-range request at a nonzero offset returned 206.
+The workspace typecheck and production build passed. Seven Chromium scenarios passed against the production preview. They covered desktop and mobile media requests, cached reloads, frame seeking in both directions, the flowering cut, Tamil typography, chapter navigation, media failure and reduced-motion fallbacks, private-route entry, the visit enquiry contract, and the authenticated mobile drawer using a session fixture. Seventeen database-backed verification groups passed for scheme management, owner access, and customer service. All versioned media files returned successful responses from the preview.
 
-Three fresh Chromium contexts per profile measured a median LCP of 0.34 seconds on desktop and 2.17 seconds on simulated mobile with 150 ms latency, 1.6 Mbps downstream and 4× CPU slowdown. The maximum measured CLS was 0 on desktop and 0.019 on simulated mobile. Each profile selected only its own film variant. These are local lab measurements.
+Three local Chromium lab runs per profile yielded median LCP of 0.36 seconds on desktop and 2.19 seconds on simulated mobile with 150 ms latency, 1.6 Mbps downstream and 4× CPU slowdown. Maximum observed CLS was 0 on desktop and 0.019 on mobile. Safari, Edge, live OTP, live payments, and production CDN behavior remain outside this verification.

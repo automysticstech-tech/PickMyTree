@@ -75,10 +75,10 @@
   --elevate-1: rgba(10, 50, 35, 0.04);
   --elevate-2: rgba(10, 50, 35, 0.09);
 
-  --emerald: 160 62% 15%;
+  --emerald: 153 68% 13%;
   --leaf: 146 38% 36%;
   --ivory: 42 50% 95%;
-  --harvest: 24 86% 52%;
+  --harvest: 31 80% 36%;
   --soil: 14 48% 36%;
   --sage: 100 18% 84%;
   --gift: 348 58% 34%;
@@ -90,7 +90,7 @@
   --card: 44 60% 98%;
   --card-foreground: 160 45% 11%;
   --card-border: 70 20% 85%;
-  --sidebar: 160 62% 13%;
+  --sidebar: 153 64% 12%;
   --sidebar-foreground: 42 45% 90%;
   --sidebar-border: 160 40% 20%;
   --sidebar-primary: 24 86% 52%;
@@ -122,7 +122,7 @@
   --app-font-sans: 'Figtree', ui-sans-serif, sans-serif;
   --app-font-serif: 'Fraunces', Georgia, serif;
   --app-font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  --radius: 0.85rem;
+  --radius: 0.65rem;
   --shadow-2xs: 0 1px 2px hsl(160 50% 12% / 0.04);
   --shadow-xs: 0 1px 3px hsl(160 50% 12% / 0.05);
   --shadow-sm: 0 2px 6px -2px hsl(160 50% 12% / 0.08);

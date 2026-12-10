@@ -1,3 +1,4 @@
+import { mediaUrl } from '@/lib/cinema-media';
 import { useEffect, type ReactNode } from 'react';
 import { ArrowDown, ArrowUpRight, Pause, Play } from 'lucide-react';
 import { Link } from 'wouter';
@@ -6,7 +7,7 @@ import { BRAND_NAME, brandLogoUrl, useSeo } from '@/lib/brand';
 import { useCinemaMetadata } from '@/components/cinema/seo';
 import { useSiteLanguage } from '@/components/cinema/language';
 import { useJourneyPlayback } from '@/components/cinema/playback';
-import { chapters, cues, description, mediaUrl, type ChapterId, type Cue, type Localized } from '@/components/cinema/timeline';
+import { chapters, cues, description, type ChapterId, type Cue, type Localized } from '@/components/cinema/timeline';
 import '@/components/cinema/cinema.css';
 
 const actions: Partial<Record<NonNullable<Cue['action']>, { href: string; label: Localized }>> = {
@@ -19,11 +20,11 @@ const actions: Partial<Record<NonNullable<Cue['action']>, { href: string; label:
   closing: { href: '/adopt', label: ['Pick your tree today', 'இன்றே மரத்தைத் தேர்வுசெய்க'] },
 };
 
-function Words({ text }: { text: string }) {
+function Words({ text, delay = 0 }: { text: string; delay?: number }) {
   return <><span className="sr-only">{text}</span><span aria-hidden="true">
     {text.split(/\s+/u).map((word, index) => (
       <span className="journey-word-mask" key={index}>
-        <span className="journey-word" style={{ animationDelay: `${Math.min(index, 10) * 52}ms` }}>{word}</span>
+        <span className="journey-word" style={{ animationDelay: `${delay + Math.min(index, 10) * 52}ms` }}>{word}</span>
         {'\u00a0'}
       </span>
     ))}
@@ -118,7 +119,8 @@ function Panel({ cue, index, current }: { cue: Cue; index: number; current: bool
         {(first || last) && <BrandTitle closing={last} />}
         <Heading id={`journey-heading-${index}`}>
           <Words text={t(...cue.title)} />
-          {cue.accent && <em><Words text={t(...cue.accent)} /></em>}
+          {cue.middle && <span className="journey-heading-line"><Words text={t(...cue.middle)} delay={210} /></span>}
+          {cue.accent && <em><Words text={t(...cue.accent)} delay={cue.middle ? 420 : 180} /></em>}
         </Heading>
         {cue.body && <p className="journey-body">{t(...cue.body)}</p>}
         {cue.action === 'identity' && <TreeProfile />}
@@ -152,8 +154,8 @@ export default function HomePage() {
           muted playsInline preload="metadata" aria-hidden="true"
           onLoadStart={() => film.setVideoReady(false)}
           onLoadedMetadata={film.seek}
-          onLoadedData={() => film.setVideoReady(true)}
-          onSeeked={() => { film.setVideoReady(true); film.seek(); }}
+          onLoadedData={film.showDecodedFrame}
+          onSeeked={film.showDecodedFrame}
           onError={() => film.setFailed(true)} />}
         <div className="journey-shade" />
         <ChapterNavigation current={cue.chapter} />

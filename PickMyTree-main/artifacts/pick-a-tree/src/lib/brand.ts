@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
-const media = (name: string) => `${import.meta.env.BASE_URL}cinema/${name}.webp`;
+import { mediaUrl } from './cinema-media';
 
 export const IMAGES = {
-  heroOrchard: media('opening'),
-  mango: media('growth-fruit'),
-  farmLandscape: media('story'),
-  harvestHands: media('harvest'),
-  care: media('care'),
-  identity: media('identity'),
+  heroOrchard: mediaUrl('opening'),
+  mango: mediaUrl('growth-fruit'),
+  farmLandscape: mediaUrl('story'),
+  harvestHands: mediaUrl('harvest'),
+  care: mediaUrl('care'),
+  identity: mediaUrl('identity'),
 };
 
 export const BRAND_NAME = 'Pick My Tree';

@@ -1,9 +1,10 @@
 import { type ReactNode, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useGetMe } from '@workspace/api-client-react';
-import { Menu, X, type LucideIcon } from 'lucide-react';
+import { Menu, type LucideIcon } from 'lucide-react';
 import { Wordmark } from '@/components/site/site-shell';
 import { cn } from '@/lib/utils';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useQueryClient } from '@tanstack/react-query';
 
 export type NavItem = { href: string; label: string; icon: LucideIcon };
@@ -20,12 +21,12 @@ export function AppShell({ nav, children, zone, footerLink }: { nav: NavItem[]; 
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground ring-lines">
       <div className="px-5 pb-6 pt-6"><Link href="/" data-testid="link-app-home"><Wordmark light /></Link>
         <p className="eyebrow mt-6 text-harvest">{zone}</p></div>
-      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3">
+      <nav aria-label={zone} className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3">
         {nav.map((n) => {
           const active = location === n.href || (n.href !== nav[0].href && location.startsWith(n.href));
           return (
-            <Link key={n.href} href={n.href} onClick={() => setOpen(false)} data-testid={`link-app-${n.label.toLowerCase().replace(/\s+/g, '-')}`}
-              className={cn('flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] transition-colors', active ? 'bg-sidebar-accent text-ivory' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-ivory')}>
+            <Link key={n.href} href={n.href} onClick={() => setOpen(false)} aria-current={active ? 'page' : undefined} data-testid={`link-app-${n.label.toLowerCase().replace(/\s+/g, '-')}`}
+              className={cn('flex items-center gap-3 rounded-md px-3 py-2.5 text-[14px] transition-colors', active ? 'bg-sidebar-accent text-ivory shadow-sm' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-ivory')}>
               <n.icon className={cn('h-4 w-4', active && 'text-harvest')} />{n.label}
             </Link>
           );
@@ -47,11 +48,18 @@ export function AppShell({ nav, children, zone, footerLink }: { nav: NavItem[]; 
   return (
     <div className="flex min-h-[100dvh] bg-background">
       <aside className="sticky top-0 hidden h-[100dvh] w-64 shrink-0 lg:block">{side}</aside>
-      {open && <div className="fixed inset-0 z-50 flex lg:hidden"><div className="w-72">{side}</div><button type="button" aria-label="Close" className="flex-1 bg-emerald/40" onClick={() => setOpen(false)} /></div>}
       <div className="min-w-0 flex-1">
         <div className="flex h-16 items-center justify-between border-b border-border px-5 lg:hidden">
           <Wordmark />
-          <button type="button" onClick={() => setOpen(true)} className="rounded-lg p-2" aria-label="Menu" data-testid="button-app-menu">{open ? <X /> : <Menu />}</button>
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger asChild>
+              <button type="button" className="rounded-md p-2" aria-label="Open account navigation" data-testid="button-app-menu"><Menu /></button>
+            </SheetTrigger>
+            <SheetContent side="left" className="p-0 [&>button]:bg-ivory [&>button]:text-emerald" aria-describedby={undefined}>
+              <SheetTitle className="sr-only">{zone}</SheetTitle>
+              {side}
+            </SheetContent>
+          </Sheet>
         </div>
         <main className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:py-12">{children}</main>
       </div>

@@ -286,3 +286,6 @@
   .journey-skip-small { display: inline; }
   .journey-brand img { max-height: 3.5rem; }
 }
+
+.journey-heading-line { display: block; }
+.journey-panel-closing h2 { font-size: clamp(3rem, 6.4vw, 6.4rem); }

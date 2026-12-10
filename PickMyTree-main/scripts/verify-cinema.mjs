@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
 const origin = process.env.CINEMA_URL ?? 'http://127.0.0.1:3000';
 const captures = process.env.CINEMA_SCREENSHOTS;
+const { revision } = JSON.parse(await readFile(new URL('../artifacts/pick-a-tree/src/lib/cinema-release.json', import.meta.url)));
+const cinemaPath = `/cinema/${revision}/`;
 
 async function withPage(options, run) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
@@ -44,6 +46,11 @@ async function hasNoHorizontalOverflow(page) {
 
 test('one persistent full-viewport film seeks forward and backward across chapters', async () => {
   await withPage({ viewport: { width: 1440, height: 900 } }, async (page) => {
+    const mediaRequests = new Set();
+    page.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.includes('/cinema/')) mediaRequests.add(path);
+    });
     await page.goto(origin, { waitUntil: 'domcontentloaded' });
     const heading = page.getByRole('heading', { level: 1 });
     assert.match(await heading.textContent(), /A tree of your own/);
@@ -51,6 +58,11 @@ test('one persistent full-viewport film seeks forward and backward across chapte
     await page.waitForFunction(() => document.querySelector('.journey-video-ready')?.readyState >= 2);
     assert.equal(await video.count(), 1);
     assert(await video.evaluate((node) => node.muted && !node.controls));
+    assert.equal(new URL(await video.evaluate((node) => node.currentSrc)).pathname, `${cinemaPath}journey-desktop.mp4`);
+    assert(Math.abs(await video.evaluate((node) => node.duration) - 1364 / 24) < 0.05);
+    assert(mediaRequests.has(`${cinemaPath}journey-desktop.mp4`));
+    assert(mediaRequests.has(`${cinemaPath}opening.webp`));
+    assert([...mediaRequests].every((path) => path.startsWith(cinemaPath)));
     assert.deepEqual(await page.locator('.journey-stage').evaluate((stage) => [
       Math.round(stage.getBoundingClientRect().width) === document.documentElement.clientWidth,
       Math.round(stage.getBoundingClientRect().height) === window.innerHeight,
@@ -63,6 +75,9 @@ test('one persistent full-viewport film seeks forward and backward across chapte
     assert.equal(await page.locator('.journey-rail [aria-current]').getAttribute('href'), '#growth');
     await seekTo(page, 10, 569 / 24);
     await capture(page, 'desktop-growth.png');
+    await seekTo(page, 11, 593 / 24);
+    assert.equal(await page.locator('.journey-rail [aria-current]').getAttribute('href'), '#growth');
+    await capture(page, 'desktop-flowering.png');
     await seekTo(page, 7, 516 / 24);
     await seekTo(page, 15, 788 / 24);
     await capture(page, 'desktop-orchard-visit.png');
@@ -84,7 +99,7 @@ test('one persistent full-viewport film seeks forward and backward across chapte
 test('mobile uses its own source, chapter menu, and full Tamil word animations', async () => {
   await withPage({ viewport: { width: 390, height: 844 }, isMobile: true, deviceScaleFactor: 1, hasTouch: true }, async (page) => {
     await page.goto(origin, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.querySelector('.journey video')?.currentSrc.endsWith('journey-mobile.mp4'));
+    await page.waitForFunction((path) => document.querySelector('.journey video')?.currentSrc.endsWith(path), `${cinemaPath}journey-mobile.mp4`);
     await hasNoHorizontalOverflow(page);
     await page.getByLabel('Language', { exact: true }).selectOption('ta');
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -116,7 +131,7 @@ test('reduced motion and media failures retain the story and catalogue shortcut'
     assert.equal(await page.locator('#growth .journey-word').first().evaluate((node) => getComputedStyle(node).animationName), 'none');
   });
   await withPage({}, async (page) => {
-    await page.route('**/cinema/journey-*.mp4', (route) => route.abort());
+    await page.route('**/cinema/*/journey-*.mp4', (route) => route.abort());
     await page.goto(origin, { waitUntil: 'domcontentloaded' });
     await page.locator('.journey-static').waitFor();
     await page.getByRole('link', { name: /Skip film/ }).click();
@@ -168,5 +183,48 @@ test('profile, catalogue and private access use existing routes', async () => {
     await page.getByRole('heading', { name: 'This tree is not currently available.' }).waitFor();
     await page.goto(new URL('/sign-in', origin).href, { waitUntil: 'domcontentloaded' });
     await page.getByRole('heading', { name: 'Welcome.' }).waitFor();
+  });
+});
+
+test('returning visits resolve the current film and no service worker owns the page', async () => {
+  await withPage({ viewport: { width: 1440, height: 900 } }, async (page) => {
+    const requested = new Set();
+    page.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.includes('/cinema/')) requested.add(path);
+    });
+    await page.goto(origin, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.querySelector('.journey-video-ready')?.readyState >= 2);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.querySelector('.journey-video-ready')?.readyState >= 2);
+    assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
+    assert(requested.has(`${cinemaPath}journey-desktop.mp4`));
+    assert([...requested].every((path) => path.startsWith(cinemaPath)));
+  });
+});
+
+test('the authenticated mobile navigation opens, closes with Escape, and follows existing routes', async () => {
+  await withPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }, async (page) => {
+    await page.route('**/api/v1/me', (route) => route.fulfill({
+      json: { id: 'customer-fixture', displayName: 'Anjali', roles: [], profile: { displayName: 'Anjali' } },
+    }));
+    await page.route('**/api/v1/me/dashboard', (route) => route.fulfill({
+      json: { adoptions: [], harvests: [], orders: [], tickets: [], notifications: [] },
+    }));
+    await page.goto(new URL('/portal', origin).href, { waitUntil: 'domcontentloaded' });
+    const menu = page.getByRole('button', { name: 'Open account navigation' });
+    const drawer = page.getByRole('dialog', { name: 'Customer portal' });
+    await menu.click();
+    await drawer.waitFor();
+    assert.equal(await drawer.getByRole('link', { name: 'Overview' }).getAttribute('aria-current'), 'page');
+    await page.keyboard.press('Escape');
+    await drawer.waitFor({ state: 'hidden' });
+    assert(await menu.evaluate((element) => document.activeElement === element));
+    await menu.click();
+    await drawer.getByRole('link', { name: 'My Trees' }).click();
+    await page.waitForURL('**/portal/trees');
+    await drawer.waitFor({ state: 'hidden' });
+    await page.getByRole('heading', { name: 'My Trees', exact: true }).waitFor();
+    await capture(page, 'mobile-portal.png');
   });
 });

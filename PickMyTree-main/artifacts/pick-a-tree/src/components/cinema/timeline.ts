@@ -8,6 +8,7 @@ export type Cue = {
   poster: string;
   title: Localized;
   accent?: Localized;
+  middle?: Localized;
   eyebrow?: Localized;
   body?: Localized;
   side?: 'right' | 'center';
@@ -37,11 +38,11 @@ export const filmFrames = 1364;
 export const cues: Cue[] = [
   { frame: 0, chapter: 'opening', poster: 'opening', title: ['A tree of your own.', 'உங்களுக்கென ஒரு மரம்…'],
     accent: ['A connection with nature.', 'இயற்கையுடன் ஓர் அழகான உறவு!'], eyebrow: ['A beautiful journey begins', 'ஓர் அழகான பயணம் தொடங்குகிறது'], action: 'opening' },
-  { frame: 84, chapter: 'story', poster: 'story', title: ['Nature brings us closer.', 'இயற்கை நம்மை நெருக்கமாக்குகிறது.'],
+  { frame: 84, chapter: 'story', poster: 'story', title: ['Connecting people with nature.', 'இயற்கை நம்மை நெருக்கமாக்குகிறது.'],
     eyebrow: ['We believe', 'எங்கள் நம்பிக்கை'], side: 'right' },
   { frame: 166, chapter: 'story', poster: 'story', title: ['What if you had a tree of your own?', 'உங்களுக்கென ஒரு மரம் இருந்தால் எப்படி இருக்கும்?'],
     eyebrow: ['Welcome to Pick My Tree', 'Pick My Tree உங்களை வரவேற்கிறது'],
-    body: ['Pick My Tree connects families with orchards through fruit tree subscriptions.', 'பழமரச் சந்தா மூலம் குடும்பங்களைத் தோட்டங்களுடன் Pick My Tree இணைக்கிறது.'], side: 'right' },
+    body: ['Choose your fruit tree and subscribe annually. We nurture it while you follow its growth and share its seasonal harvest.', 'உங்கள் பழமரத்தைத் தேர்ந்தெடுத்து ஆண்டுச் சந்தா பெறுங்கள். நாங்கள் மரத்தைப் பராமரிக்கிறோம்; அதன் வளர்ச்சியைக் கண்டு பருவ அறுவடையைப் பகிருங்கள்.'], side: 'right' },
   { frame: 263, chapter: 'choose', poster: 'choose', title: ['It all begins with a tree.', 'அனைத்தும் ஒரு மரத்திலிருந்து தொடங்குகிறது.'],
     eyebrow: ['Choose. Subscribe. Connect.', 'தேர்வு. சந்தா. உறவு.'],
     body: ['Choose your favourite tree and explore its available plans. Each plan explains its term and how you receive its harvest.', 'விருப்பமான மரத்தைத் தேர்வுசெய்து, கிடைக்கும் திட்டங்களைப் பாருங்கள். திட்டக் காலமும் அறுவடையைப் பெறும் முறையும் ஒவ்வொரு திட்டத்திலும் உள்ளன.'], action: 'choose' },
@@ -55,14 +56,14 @@ export const cues: Cue[] = [
   { frame: 533, chapter: 'growth', poster: 'growth-shoot', title: ['A new life.', 'இளம் தளிர்'] },
   { frame: 547, chapter: 'growth', poster: 'growth', title: ['Reaching for the sun.', 'மரத்தின் வளர்ச்சி'] },
   { frame: 569, chapter: 'growth', poster: 'growth', title: ['A beautiful tree.', 'முழுமையான மரம்'] },
-  { frame: 593, chapter: 'care', poster: 'care', title: ['Your tree.', 'உங்கள் மரம்.'],
+  { frame: 593, chapter: 'growth', poster: 'bloom', title: ['Nature in bloom.', 'பூக்கும் பருவம்'] },
+  { frame: 654, chapter: 'growth', poster: 'growth-fruit', title: ['The promise of fruit.', 'பழங்களின் வளர்ச்சி'] },
+  { frame: 693, chapter: 'care', poster: 'care', title: ['Your tree.', 'உங்கள் மரம்.'],
     accent: ['Our responsibility.', 'எங்கள் பொறுப்பு.'], eyebrow: ['Nurtured with care', 'அக்கறையுடன் பராமரிப்பு'],
-    body: ['The farm team cares for the soil and monitors each tree. Your account shows the updates the team has recorded for you.', 'பண்ணைக் குழு மண்ணைப் பராமரித்து மரத்தின் நலத்தைக் கண்காணிக்கிறது. உங்களுக்காகப் பதிவு செய்த தகவல்களைக் கணக்கில் காணலாம்.'], side: 'right', action: 'care' },
-  { frame: 653, chapter: 'care', poster: 'bloom', title: ['Nature in bloom.', 'பூக்கும் பருவம்'] },
-  { frame: 714, chapter: 'care', poster: 'growth-fruit', title: ['The promise of fruit.', 'பழங்களின் வளர்ச்சி'] },
+    body: ['The farm team cares for the soil, irrigates as needed and monitors each tree. Your account shows the updates the team has recorded for you.', 'பண்ணைக் குழு மண்ணைப் பராமரித்து, தேவைக்கேற்ப நீர்ப்பாசனம் செய்து, மரத்தின் நலத்தைக் கண்காணிக்கிறது. உங்களுக்காகப் பதிவு செய்த தகவல்களைக் கணக்கில் காணலாம்.'], side: 'right', action: 'care' },
   { frame: 753, chapter: 'care', poster: 'tracking', title: ['Follow its journey.', 'மரத்தின் பயணத்தைத் தொடருங்கள்.'],
     body: ['Open your account for recorded care, growth and harvest updates.', 'பதிவு செய்யப்பட்ட பராமரிப்பு, வளர்ச்சி மற்றும் அறுவடைத் தகவல்களைக் கணக்கில் காணுங்கள்.'], action: 'care' },
-  { frame: 788, chapter: 'visit', poster: 'visit', title: ['Some memories grow with time.', 'சில நினைவுகள் காலத்தோடு வளர்கின்றன.'],
+  { frame: 788, chapter: 'visit', poster: 'visit', title: ['Memories that grow with you.', 'சில நினைவுகள் காலத்தோடு வளர்கின்றன.'],
     body: ['Walk the orchard together. Ask the team about available dates and farm access for your family.', 'குடும்பத்துடன் தோட்டத்தைச் சுற்றிப் பாருங்கள். வருகைக்கான நாட்களையும் அனுமதியையும் எங்கள் குழுவிடம் கேட்டறியுங்கள்.'], action: 'visit' },
   { frame: 835, chapter: 'visit', poster: 'visit', title: ['A moment to remember.', 'நினைவில் நிற்கும் ஒரு தருணம்.'],
     side: 'right', action: 'visit' },
@@ -77,9 +78,8 @@ export const cues: Cue[] = [
   { frame: 1124, chapter: 'delivery', poster: 'doorstep', title: ['Delivered with care.', 'அக்கறையுடன் உங்கள் வாசலுக்கு.'], side: 'right' },
   { frame: 1159, chapter: 'delivery', poster: 'family', title: ['More than fruit.', 'பழங்களைத் தாண்டி.'],
     accent: ['Happiness to share.', 'பகிர்ந்துகொள்ளும் மகிழ்ச்சி.'], action: 'delivery' },
-  { frame: 1305, chapter: 'closing', poster: 'closing', title: ['Your tree. Your harvest.', 'உங்கள் மரம். உங்கள் அறுவடை.'],
+  { frame: 1305, chapter: 'closing', poster: 'closing', title: ['Your tree.', 'உங்கள் மரம்.'],
+    middle: ['Your harvest.', 'உங்கள் அறுவடை.'],
     accent: ['Your happiness.', 'உங்கள் மகிழ்ச்சி.'],
     body: ['Your journey with nature starts here.', 'இயற்கையுடனான உங்கள் பயணம் இங்கே தொடங்குகிறது.'], side: 'center', action: 'closing' },
 ];
-
-export const mediaUrl = (name: string, extension: string) => `${import.meta.env.BASE_URL}cinema/${name}.${extension}`;

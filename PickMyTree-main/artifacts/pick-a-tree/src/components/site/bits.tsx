@@ -1,10 +1,13 @@
 import { type ReactNode } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { AlertTriangle, Camera, RotateCw } from 'lucide-react';
 import { ILLUSTRATIVE_LABEL } from '@/lib/brand';
 import { cn } from '@/lib/utils';
 
 export function Reveal({ children, delay = 0, className }: { children: ReactNode; delay?: number; className?: string }) {
+  const reducedMotion = useReducedMotion();
+  if (reducedMotion) return <div className={className}>{children}</div>;
+
   return (
     <motion.div
       className={className}
@@ -63,7 +66,7 @@ export function PageHero({ eyebrow, title, lede, children, image, imageAlt }: {
         </div>
         {image && (
           <Reveal delay={0.15} className="lg:col-span-5">
-            <IllustrativeImage src={image} alt={imageAlt ?? ''} className="aspect-[4/5] rounded-[2rem] shadow-xl" />
+            <IllustrativeImage src={image} alt={imageAlt ?? ''} className="aspect-[4/5] rounded-xl shadow-md" />
           </Reveal>
         )}
       </div>
@@ -77,8 +80,8 @@ export function Section({ children, className, id }: { children: ReactNode; clas
 
 export function EmptyState({ icon, title, body, children, className }: { icon: ReactNode; title: string; body: ReactNode; children?: ReactNode; className?: string }) {
   return (
-    <div className={cn('relative overflow-hidden rounded-[1.75rem] border border-dashed border-leaf/40 bg-card/70 px-6 py-14 text-center md:px-12', className)} data-testid="state-empty">
-      <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-secondary text-emerald">{icon}</div>
+    <div className={cn('relative overflow-hidden rounded-xl border border-leaf/25 bg-card px-6 py-14 text-center md:px-12', className)} data-testid="state-empty">
+      <div className="mx-auto mb-5 flex h-11 w-11 items-center justify-center rounded-lg bg-secondary text-emerald">{icon}</div>
       <h3 className="text-2xl font-normal text-emerald md:text-3xl">{title}</h3>
       <div className="mx-auto mt-3 max-w-xl text-muted-foreground leading-relaxed">{body}</div>
       {children && <div className="mt-7 flex flex-wrap justify-center gap-3">{children}</div>}
@@ -88,7 +91,7 @@ export function EmptyState({ icon, title, body, children, className }: { icon: R
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="flex flex-col items-start gap-4 rounded-2xl border border-destructive/30 bg-destructive/5 p-6 sm:flex-row sm:items-center" data-testid="state-error">
+    <div className="flex flex-col items-start gap-4 rounded-lg border border-destructive/30 bg-destructive/5 p-6 sm:flex-row sm:items-center" data-testid="state-error" role="alert">
       <AlertTriangle className="h-6 w-6 shrink-0 text-destructive" />
       <div className="flex-1">
         <p className="font-semibold text-foreground">We could not load this right now.</p>

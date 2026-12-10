@@ -1,5 +1,5 @@
+import { mediaUrl } from '@/lib/cinema-media';
 import { useEffect } from 'react';
-import { mediaUrl } from './timeline';
 
 function publicOrigin() {
   const value = import.meta.env.VITE_PUBLIC_ORIGIN;

@@ -1,5 +1,6 @@
+import { mediaUrl } from '@/lib/cinema-media';
 import { useEffect, useRef, useState } from 'react';
-import { cues, filmFrames, framesPerSecond, mediaUrl } from './timeline';
+import { cues, filmFrames, framesPerSecond } from './timeline';
 
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
 const mobileQuery = '(max-width: 767px)';
@@ -40,6 +41,14 @@ export function useJourneyPlayback() {
     if (Math.abs(video.currentTime - destination) >= 0.8 / framesPerSecond) {
       video.currentTime = destination;
     }
+  }
+
+  function showDecodedFrame() {
+    const video = player.current;
+    if (!video || video.seeking) return;
+    const destination = Math.max(0, Math.min(target.current, video.duration - 1 / framesPerSecond));
+    if (Math.abs(video.currentTime - destination) <= 2 / framesPerSecond) setVideoReady(true);
+    seek();
   }
 
   useEffect(() => {
@@ -99,6 +108,6 @@ export function useJourneyPlayback() {
     track, player, active, poster, enabled, source, videoReady, paused,
     canAnimate: !reduced && !saveData && !failed,
     staticMode: reduced || saveData || failed || paused,
-    setPosterReady, setVideoReady, setFailed, togglePause, seek,
+    setPosterReady, setVideoReady, setFailed, togglePause, seek, showDecodedFrame,
   };
 }
