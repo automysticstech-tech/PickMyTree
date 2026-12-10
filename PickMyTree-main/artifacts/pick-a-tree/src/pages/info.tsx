@@ -1,8 +1,9 @@
-import { Link, useParams } from 'wouter';
+import { Link, useParams, useSearch } from 'wouter';
 import { ArrowLeft, ArrowRight, BookOpen, Building2, Clock, Heart, Mail, MapPin, QrCode, Sprout, Tractor } from 'lucide-react';
 import { useListArticles, useListPublicFarms } from '@workspace/api-client-react';
 import { errorMessage, IMAGES, useSeo } from '@/lib/brand';
 import { AvailabilityNote, EmptyState, ErrorState, Eyebrow, IllustrativeImage, PageHero, Reveal, Section } from '@/components/site/bits';
+import { useSiteLanguage } from '@/components/cinema/language';
 import { EnquiryForm } from '@/components/site/enquiry-form';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -313,21 +314,27 @@ export function FaqPage() {
 }
 
 export function ContactPage() {
-  useSeo('Contact', 'Contact Pick My Tree about adoption, gifting, farm visits or partnerships.');
+  const { language, t } = useSiteLanguage();
+  const isVisit = new URLSearchParams(useSearch()).get('kind') === 'visit';
+  const title = isVisit ? t('Plan your orchard visit', 'தோட்டப் பயணத்தைத் திட்டமிடுங்கள்') : t('Talk to our team', 'எங்கள் குழுவைத் தொடர்புகொள்ளுங்கள்');
+  const description = isVisit
+    ? t('Share your preferred dates and group size. The team will confirm whether the farm can host your visit.', 'விரும்பும் நாட்களையும் வருகை தருவோரின் எண்ணிக்கையையும் தெரிவியுங்கள். தோட்டப் பயணம் சாத்தியமா என்பதை எங்கள் குழு உறுதிப்படுத்தும்.')
+    : t('Ask us about tree adoption, gifting, orchard visits or partnerships. We reply in English or Tamil.', 'மரத் தத்தெடுப்பு, பரிசுகள், தோட்டப் பயணங்கள் அல்லது கூட்டாண்மை பற்றி எங்களிடம் கேளுங்கள். ஆங்கிலம் அல்லது தமிழில் பதிலளிப்போம்.');
+  useSeo(title, description);
   return (
-    <>
-      <PageHero eyebrow="Contact" title={<>Talk to a person, <em className="text-harvest">not a funnel</em>.</>} lede="Adoption interest, farm partnerships, visits or anything else. We reply in English or Tamil." />
+    <div lang={language} className="contact-localized">
+      <PageHero eyebrow={t('Contact', 'தொடர்பு')} title={title} lede={description} />
       <Section>
         <div className="grid gap-12 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-4">
-            <div className="flex gap-4"><MapPin className="h-5 w-5 text-leaf" /><div><p className="font-semibold">Region</p><p className="text-muted-foreground">Madurai–Dindigul, Tamil Nadu</p></div></div>
-            <div className="flex gap-4"><Mail className="h-5 w-5 text-leaf" /><div><p className="font-semibold">Replies</p><p className="text-muted-foreground">Send an enquiry below, or use Support in your account to follow a conversation.</p></div></div>
-            <div className="flex gap-4"><Clock className="h-5 w-5 text-leaf" /><div><p className="font-semibold">Payments</p><p className="text-muted-foreground">Review your order in checkout before paying through Razorpay. Never share your OTP, card PIN or banking password.</p></div></div>
+            <div className="flex gap-4"><MapPin className="h-5 w-5 text-leaf" /><div><p className="font-semibold">{t('Region', 'பகுதி')}</p><p className="text-muted-foreground">{t('Madurai–Dindigul, Tamil Nadu', 'மதுரை–திண்டுக்கல், தமிழ்நாடு')}</p></div></div>
+            <div className="flex gap-4"><Mail className="h-5 w-5 text-leaf" /><div><p className="font-semibold">{t('Replies', 'பதில்கள்')}</p><p className="text-muted-foreground">{t('Send an enquiry below, or use Support in your account to follow a conversation.', 'கீழே விசாரணை அனுப்புங்கள் அல்லது உங்கள் கணக்கிலுள்ள உதவிப் பகுதியைப் பயன்படுத்துங்கள்.')}</p></div></div>
+            <div className="flex gap-4"><Clock className="h-5 w-5 text-leaf" /><div><p className="font-semibold">{t('Payments', 'பணம் செலுத்துதல்')}</p><p className="text-muted-foreground">{t('Review your order in checkout before paying through Razorpay. Never share your OTP, card PIN or banking password.', 'Razorpay மூலம் பணம் செலுத்தும் முன் உங்கள் ஆர்டரைச் சரிபாருங்கள். ஒருமுறைக் கடவுச்சொல், அட்டை PIN அல்லது வங்கிக் கடவுச்சொல்லைப் பகிர வேண்டாம்.')}</p></div></div>
           </div>
-          <div className="lg:col-span-8"><EnquiryForm kinds={['contact', 'adoption', 'visit']} defaultKind="contact" /></div>
+          <div className="lg:col-span-8"><EnquiryForm key={String(isVisit)} kinds={['contact', 'adoption', 'visit']} defaultKind={isVisit ? 'visit' : 'contact'} /></div>
         </div>
       </Section>
-    </>
+    </div>
   );
 }
 

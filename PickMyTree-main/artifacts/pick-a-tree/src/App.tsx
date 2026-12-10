@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Route, Switch, useLocation, Router as WouterRouter, Link, Redirect } from 'wouter';
 import { Lock } from 'lucide-react';
@@ -6,28 +6,46 @@ import { getGetMeQueryKey, useGetMe } from '@workspace/api-client-react';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { SiteLanguageProvider } from '@/components/cinema/language';
 import { SiteShell } from '@/components/site/site-shell';
 import { Skeleton } from '@/components/ui/skeleton';
-import NotFound from '@/pages/not-found';
 import HomePage from '@/pages/home';
-import { AdoptPage, TreeDetailPage } from '@/pages/adopt';
-import {
-  ArticlePage, ContactPage, CorporatePage, FaqPage, FarmsPage, HowItWorksPage, LearnPage, LegalPage, NourishPage, PassportPage, TransparencyPage,
-} from '@/pages/info';
-import SignInPage from '@/pages/sign-in';
-import PortalPage from '@/pages/portal';
-import WorkspacePage from '@/pages/workspace';
-import { ManageFarmDetailPage, ManageFarmsPage } from '@/pages/manage';
-import { SchemesPage, SchemeEditorPage, SchemeCheckoutPreviewPage } from '@/pages/schemes';
-import AdoptionReadinessPage from '@/pages/readiness';
-import { AdoptionOrderPage, CheckoutPage } from '@/pages/checkout';
-import AccessPage from '@/pages/access';
-import PrivatePassportPage from '@/pages/private-passport';
-import ReportsPage from '@/pages/reports';
-import { GiftCataloguePage, GiftOrderPage, GiftOrdersPage } from '@/pages/gift';
-import { RedeemPage, VerifyPage } from '@/pages/redeem';
-import ManageGiftsPage from '@/pages/manage-gifts';
 import { basePath, errorStatus } from '@/lib/brand';
+
+const NotFound = lazy(() => import('@/pages/not-found'));
+const AdoptPage = lazy(() => import('@/pages/adopt').then((module) => ({ default: module.AdoptPage })));
+const TreeDetailPage = lazy(() => import('@/pages/adopt').then((module) => ({ default: module.TreeDetailPage })));
+const ArticlePage = lazy(() => import('@/pages/info').then((module) => ({ default: module.ArticlePage })));
+const ContactPage = lazy(() => import('@/pages/info').then((module) => ({ default: module.ContactPage })));
+const CorporatePage = lazy(() => import('@/pages/info').then((module) => ({ default: module.CorporatePage })));
+const FaqPage = lazy(() => import('@/pages/info').then((module) => ({ default: module.FaqPage })));
+const FarmsPage = lazy(() => import('@/pages/info').then((module) => ({ default: module.FarmsPage })));
+const HowItWorksPage = lazy(() => import('@/pages/info').then((module) => ({ default: module.HowItWorksPage })));
+const LearnPage = lazy(() => import('@/pages/info').then((module) => ({ default: module.LearnPage })));
+const LegalPage = lazy(() => import('@/pages/info').then((module) => ({ default: module.LegalPage })));
+const NourishPage = lazy(() => import('@/pages/info').then((module) => ({ default: module.NourishPage })));
+const PassportPage = lazy(() => import('@/pages/info').then((module) => ({ default: module.PassportPage })));
+const TransparencyPage = lazy(() => import('@/pages/info').then((module) => ({ default: module.TransparencyPage })));
+const SignInPage = lazy(() => import('@/pages/sign-in'));
+const PortalPage = lazy(() => import('@/pages/portal'));
+const WorkspacePage = lazy(() => import('@/pages/workspace'));
+const ManageFarmDetailPage = lazy(() => import('@/pages/manage').then((module) => ({ default: module.ManageFarmDetailPage })));
+const ManageFarmsPage = lazy(() => import('@/pages/manage').then((module) => ({ default: module.ManageFarmsPage })));
+const SchemesPage = lazy(() => import('@/pages/schemes').then((module) => ({ default: module.SchemesPage })));
+const SchemeEditorPage = lazy(() => import('@/pages/schemes').then((module) => ({ default: module.SchemeEditorPage })));
+const SchemeCheckoutPreviewPage = lazy(() => import('@/pages/schemes').then((module) => ({ default: module.SchemeCheckoutPreviewPage })));
+const AdoptionReadinessPage = lazy(() => import('@/pages/readiness'));
+const AdoptionOrderPage = lazy(() => import('@/pages/checkout').then((module) => ({ default: module.AdoptionOrderPage })));
+const CheckoutPage = lazy(() => import('@/pages/checkout').then((module) => ({ default: module.CheckoutPage })));
+const AccessPage = lazy(() => import('@/pages/access'));
+const PrivatePassportPage = lazy(() => import('@/pages/private-passport'));
+const ReportsPage = lazy(() => import('@/pages/reports'));
+const GiftCataloguePage = lazy(() => import('@/pages/gift').then((module) => ({ default: module.GiftCataloguePage })));
+const GiftOrderPage = lazy(() => import('@/pages/gift').then((module) => ({ default: module.GiftOrderPage })));
+const GiftOrdersPage = lazy(() => import('@/pages/gift').then((module) => ({ default: module.GiftOrdersPage })));
+const RedeemPage = lazy(() => import('@/pages/redeem').then((module) => ({ default: module.RedeemPage })));
+const VerifyPage = lazy(() => import('@/pages/redeem').then((module) => ({ default: module.VerifyPage })));
+const ManageGiftsPage = lazy(() => import('@/pages/manage-gifts'));
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: (n, err) => errorStatus(err) !== 401 && errorStatus(err) !== 403 && errorStatus(err) !== 404 && n < 2, staleTime: 30_000 } },
@@ -61,6 +79,7 @@ function Public({ children }: { children: ReactNode }) {
 function Router() {
   return (
     <RoutedErrorBoundary>
+      <Suspense fallback={<div className="mx-auto w-full max-w-7xl px-5 py-8" aria-busy="true"><Skeleton className="h-[60vh]" /></div>}>
       <Switch>
         <Route path="/"><Public><HomePage /></Public></Route>
         <Route path="/adopt"><Public><AdoptPage /></Public></Route>
@@ -106,6 +125,7 @@ function Router() {
         <Route path="/manage/schemes/:id"><RequireSession><SchemeEditorPage /></RequireSession></Route>
         <Route><Public><NotFound /></Public></Route>
       </Switch>
+      </Suspense>
     </RoutedErrorBoundary>
   );
 }
@@ -120,7 +140,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <WouterRouter base={basePath}>
-          <Router />
+          <SiteLanguageProvider><Router /></SiteLanguageProvider>
         </WouterRouter>
         <Toaster />
       </TooltipProvider>

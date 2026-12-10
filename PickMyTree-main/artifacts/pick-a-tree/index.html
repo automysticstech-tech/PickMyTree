@@ -2,20 +2,30 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Pick My Tree</title>
-    <meta name="description" content="Pick My Tree — built on Replit. Update this description to reflect the app." />
+    <meta name="description" content="Choose a fruit tree in Tamil Nadu, follow its seasonal care and enjoy your harvest according to your plan." />
     <meta name="robots" content="index, follow" />
     <meta property="og:title" content="Pick My Tree" />
-    <meta property="og:description" content="Pick My Tree — built on Replit. Update this description to reflect the app." />
+    <meta property="og:description" content="Choose a fruit tree in Tamil Nadu, follow its seasonal care and enjoy your harvest according to your plan." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Pick My Tree" />
-    <meta name="twitter:description" content="Pick My Tree — built on Replit. Update this description to reflect the app." />
+    <meta name="twitter:description" content="Choose a fruit tree in Tamil Nadu, follow its seasonal care and enjoy your harvest according to your plan." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+      if (location.pathname === '%BASE_URL%') {
+        const poster = document.createElement('link');
+        poster.rel = 'preload';
+        poster.as = 'image';
+        poster.setAttribute('imagesrcset', '%BASE_URL%cinema/opening-mobile.webp 720w, %BASE_URL%cinema/opening.webp 1280w');
+        poster.setAttribute('imagesizes', '100vw');
+        poster.fetchPriority = 'high';
+        document.head.append(poster);
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

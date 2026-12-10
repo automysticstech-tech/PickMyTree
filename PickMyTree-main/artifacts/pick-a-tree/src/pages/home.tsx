@@ -1,349 +1,258 @@
-import { useRef } from 'react';
+import { useEffect } from 'react';
+import { ArrowDown, ArrowRight, ArrowUpRight, Leaf, MapPin, PackageCheck, Sprout, Truck } from 'lucide-react';
 import { Link } from 'wouter';
-import { MotionConfig, motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
-import { ArrowRight, ArrowUpRight, Gift, MapPin, Package, Route, Scale, Tractor, TreeDeciduous, Truck } from 'lucide-react';
-import { useListPublicFarms, useListPublicTrees } from '@workspace/api-client-react';
-import { errorMessage, IMAGES, SPECIES, useSeo } from '@/lib/brand';
-import { ErrorState, Eyebrow, IllustrativeImage, Reveal, Section } from '@/components/site/bits';
+import { useListPublicTrees } from '@workspace/api-client-react';
+import { IMAGES, SPECIES, useSeo } from '@/lib/brand';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useCinemaMetadata } from '@/components/cinema/seo';
+import { useSiteLanguage } from '@/components/cinema/language';
+import { Film, useGrowthPlayback } from '@/components/cinema/playback';
+import {
+  care, closing, delivery, growth, growthDuration, growthStages, harvest, identity,
+  mediaUrl, opening, selection, visit, type Localized, type Scene,
+} from '@/components/cinema/timeline';
+import '@/components/cinema/cinema.css';
 
-const ease = [0.2, 0.7, 0.2, 1] as const;
+function SceneLink({ scene, primary = false }: { scene: Scene; primary?: boolean }) {
+  const { t } = useSiteLanguage();
+  if (!scene.cta) return null;
+  return <Link className={primary ? 'cinema-button cinema-button-gold' : 'cinema-link'} href={scene.cta.href}>
+    {t(...scene.cta.label)} <ArrowUpRight size={16} aria-hidden="true" />
+  </Link>;
+}
 
 function Hero() {
-  const ref = useRef<HTMLDivElement>(null);
-  const reducedMotion = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
-  const y = useTransform(scrollYProgress, [0, 1], ['0%', '18%']);
-  const fade = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
-  const trees = useListPublicTrees({});
-  const farms = useListPublicFarms();
-  const words = ['Your Tree.', 'Your Harvest.', 'Your Nature.'];
-
+  const { t } = useSiteLanguage();
   return (
-    <section ref={ref} className="relative min-h-[calc(100dvh-72px)] overflow-hidden bg-emerald">
-      <motion.div style={{ y: reducedMotion ? 0 : y }} className="absolute inset-0">
-        <img src={IMAGES.heroOrchard} alt="Mango orchard imagery at golden hour" className={`${reducedMotion ? '' : 'animate-slowzoom '}h-full w-full object-cover`} />
-        <div className="absolute inset-0 bg-gradient-to-b from-[hsl(160_62%_8%/0.65)] via-[hsl(160_62%_10%/0.48)] to-[hsl(160_62%_9%/0.94)]" />
-        <div className="absolute -right-32 -top-32 h-[38rem] w-[38rem] rounded-full bg-[radial-gradient(circle,hsl(38_95%_70%/0.35),transparent_65%)]" />
-      </motion.div>
-      <motion.div style={{ opacity: reducedMotion ? 1 : fade }} className="relative z-10 mx-auto flex min-h-[calc(100dvh-72px)] max-w-7xl flex-col justify-end px-5 pb-28 pt-12 md:px-8 md:pb-32 md:pt-16">
-        <motion.p initial={{ y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease }} className="eyebrow mb-6 flex items-center gap-2 text-ivory/85">
-          <MapPin className="h-3.5 w-3.5 text-harvest" /> One tree for your family · Madurai – Dindigul, Tamil Nadu
-        </motion.p>
-        <h1 className="font-display text-[3rem] font-light leading-[0.95] text-ivory sm:text-7xl md:text-[6.5rem] lg:text-[7.5rem]">
-          {words.map((w, i) => (
-            <motion.span key={w} className="block" initial={{ y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, delay: 0.15 + i * 0.14, ease }}>
-              {i === 1 ? <em className="text-harvest">{w}</em> : w}
-            </motion.span>
-          ))}
+    <section className="cinema-hero" aria-labelledby="opening-heading">
+      <Film media={opening.media} hero />
+      <div className="cinema-hero-shade" />
+      <div className="cinema-wrap cinema-hero-content">
+        <p className="cinema-kicker"><span />{t(...opening.label)}</p>
+        <h1 id="opening-heading">
+          {t(...opening.heading)}
+          <em>{t('A connection with nature.', 'இயற்கையுடன் ஓர் அழகான உறவு!')}</em>
         </h1>
-        <motion.div initial={{ y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.65, ease }}
-          className="mt-10 grid gap-8 border-t border-ivory/20 pt-8 md:grid-cols-12">
-          <div className="md:col-span-6">
-            <p className="text-lg leading-relaxed text-ivory/90 md:text-xl">
-              Pick a mango, guava or coconut tree rooted in Tamil Nadu. Know its farm, follow its season, and choose how to enjoy its harvest.
-            </p>
-            <p className="mt-4 font-mono text-xs uppercase tracking-widest text-ivory/60" data-testid="text-hero-counts">
-              {trees.isLoading || farms.isLoading ? 'Opening the orchard gate…'
-                : trees.isError || farms.isError ? 'Browse the catalogue for current trees'
-                : `${trees.data?.length ?? 0} trees listed · ${farms.data?.length ?? 0} ${farms.data?.length === 1 ? 'farm' : 'farms'}`}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-start gap-3 md:col-span-6 md:justify-end">
-            <Link href="/adopt" className="group inline-flex items-center gap-2 rounded-full bg-harvest px-7 py-4 font-semibold text-ivory shadow-lg transition-transform hover:-translate-y-0.5 active:translate-y-0" data-testid="link-hero-adopt">
-              Choose your tree <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </Link>
-            <Link href="/how-it-works" className="inline-flex items-center gap-2 rounded-full border border-ivory/40 px-7 py-4 font-semibold text-ivory transition-colors hover:bg-ivory/10" data-testid="link-hero-how">
-              How it works
-            </Link>
-          </div>
-        </motion.div>
-        <p className="mt-8 text-[11px] text-ivory/55">Species &amp; orchard imagery</p>
-      </motion.div>
+        <p className="cinema-hero-summary">{t(...opening.body)}</p>
+        <div className="cinema-actions">
+          <SceneLink scene={opening} primary />
+          <a className="cinema-button cinema-button-outline" href="#journey">{t('Discover how it works', 'எப்படிச் செயல்படுகிறது?')} <ArrowDown size={16} aria-hidden="true" /></a>
+        </div>
+      </div>
+      <div className="cinema-wrap cinema-hero-edge">
+        <a href="#journey" aria-label={t('Continue to the orchard journey', 'தோட்டப் பயணத்தைத் தொடருங்கள்')}><ArrowDown size={19} aria-hidden="true" /></a>
+        <span>{t('Nature. Family. Health. Trust.', 'இயற்கை. குடும்பம். ஆரோக்கியம். நம்பிக்கை.')}</span>
+      </div>
     </section>
   );
 }
 
-function QuickMenu() {
-  const items = [
-    { href: '/adopt', icon: TreeDeciduous, t: 'Trees', d: 'Meet each tree by name' },
-    { href: '/farms', icon: Tractor, t: 'Farms', d: 'Where your tree grows' },
-    { href: '/how-it-works', icon: Route, t: 'How it works', d: 'Choose, follow, harvest' },
-    { href: '/gift', icon: Gift, t: 'Gift a tree', d: 'For someone you love' },
-  ];
-  return (
-    <div className="relative z-20 mx-auto -mt-16 max-w-7xl px-5 md:-mt-20 md:px-8">
-      <nav aria-label="Explore" className="grid grid-cols-2 gap-px overflow-hidden rounded-[1.75rem] border border-border bg-border shadow-xl md:grid-cols-4">
-        {items.map((it) => (
-          <Link key={it.href} href={it.href} className="group flex flex-col gap-3 bg-card p-5 transition-colors hover:bg-secondary md:flex-row md:items-center md:p-6" data-testid={`link-quick-${it.href.slice(1)}`}>
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald text-ivory transition-transform group-hover:scale-110 group-hover:bg-harvest"><it.icon className="h-5 w-5" /></span>
-            <span className="min-w-0"><span className="flex items-center gap-1 font-display text-xl text-emerald">{it.t}<ArrowRight className="h-4 w-4 opacity-0 transition-all group-hover:translate-x-1 group-hover:opacity-100" /></span><span className="block text-sm text-muted-foreground">{it.d}</span></span>
-          </Link>
-        ))}
-      </nav>
-    </div>
-  );
-}
-
-function TheIdea() {
-  return (
-    <Section className="py-20 md:py-28">
-      <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
-        <Reveal className="lg:col-span-7">
-          <Eyebrow>The idea, in one breath</Eyebrow>
-          <p className="mt-6 font-display text-3xl font-light leading-snug text-emerald md:text-5xl">
-            You don&apos;t subscribe to <span className="text-muted-foreground line-through decoration-harvest/70">fruit</span>.
-            You get to know <em className="text-harvest">a tree</em>: its code, its farm, its season, and the harvest it gives.
-          </p>
-        </Reveal>
-        <Reveal delay={0.15} className="lg:col-span-5">
-          <div className="relative">
-            <IllustrativeImage src={IMAGES.harvestHands} alt="Harvest basket imagery" className="aspect-[4/5] rotate-[1.5deg] rounded-[2rem] shadow-2xl transition-transform duration-700 hover:rotate-0" />
-            <div className="absolute -bottom-6 -left-6 hidden rounded-2xl bg-harvest px-5 py-4 text-ivory shadow-xl md:block">
-              <p className="font-display text-2xl">மா · கொய்யா · தென்னை</p>
-              <p className="font-mono text-[10px] uppercase tracking-widest text-ivory/80">Mango · Guava · Coconut</p>
-            </div>
-          </div>
-        </Reveal>
-      </div>
-    </Section>
-  );
-}
-
-function LiveCatalogue() {
-  const farms = useListPublicFarms();
+function TreeDiscovery() {
+  const { t } = useSiteLanguage();
   const trees = useListPublicTrees({});
-  const farm = farms.data?.[0];
-  const list = (trees.data ?? []).slice(0, 4);
+  const list = trees.data?.slice(0, 3) ?? [];
   return (
-    <section className="topo-bg border-y border-border/60">
-      <Section className="py-16 md:py-24">
-        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <Reveal>
-            <Eyebrow>Growing right now</Eyebrow>
-            <h2 className="mt-4 max-w-3xl text-4xl font-light leading-tight text-emerald md:text-6xl">Walk the rows, <em className="text-harvest">tree by tree</em>.</h2>
-          </Reveal>
-          <Reveal delay={0.1} className="max-w-sm">
-            <p className="text-muted-foreground">Every tree has its own page with its variety, farm, photos, harvest plans and current availability.</p>
-          </Reveal>
+    <section className="cinema-catalogue cinema-wrap" id="choose" aria-labelledby="choose-heading">
+      <div className="cinema-catalogue-intro">
+        <div className="cinema-copy">
+          <p className="cinema-kicker"><span />{t(...selection.label)}</p>
+          <h2 id="choose-heading">{t(...selection.heading)}</h2>
+          <p>{t(...selection.body)}</p>
+          <Link className="cinema-link" href="/adopt">{t('Explore the tree catalogue', 'மரப் பட்டியலைப் பாருங்கள்')} <ArrowUpRight size={16} aria-hidden="true" /></Link>
         </div>
-
-        <div className="mt-12 grid gap-6 lg:grid-cols-12">
-          <Reveal className="lg:col-span-5">
-            {farms.isLoading ? <Skeleton className="h-[520px] rounded-[2rem]" /> : farms.isError ? (
-              <ErrorState message={errorMessage(farms.error)} onRetry={() => farms.refetch()} />
-            ) : farm ? (
-              <Link href="/farms" className="group relative block h-full min-h-[460px] overflow-hidden rounded-[2rem] bg-emerald text-ivory" data-testid={`card-home-farm-${farm.id}`}>
-                <img src={farm.images?.[0]?.url ?? farm.image ?? IMAGES.farmLandscape} alt={farm.images?.[0]?.name ?? farm.name} className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1.2s] group-hover:scale-105" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[hsl(160_62%_8%/0.95)] via-[hsl(160_62%_8%/0.35)] to-transparent" />
-                <span className="absolute left-5 top-5 rounded-full bg-ivory px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-emerald">The farm</span>
-                {(farm.images?.[0]?.isIllustrative || !(farm.images?.[0]?.url ?? farm.image)) && <span className="absolute right-5 top-5 rounded-full bg-emerald/80 px-3 py-1 text-[10px] text-ivory">Orchard image</span>}
-                <div className="absolute inset-x-0 bottom-0 p-7">
-                  <p className="flex items-center gap-1.5 text-sm text-ivory/75"><MapPin className="h-4 w-4" />{farm.location ? `${farm.location}, ` : ''}{farm.district}</p>
-                  <h3 className="mt-2 font-display text-4xl font-light md:text-5xl">{farm.name}</h3>
-                  <p className="mt-3 line-clamp-3 text-ivory/80">{farm.description}</p>
-                  <div className="mt-5 flex flex-wrap items-center gap-4 font-mono text-xs text-ivory/70">
-                    {farm.areaAcres !== undefined && <span>{farm.areaAcres} acres</span>}
-                    {farm.treeCount !== undefined && <span>{farm.treeCount} trees listed</span>}
-                    <span className="ml-auto inline-flex items-center gap-1.5 font-sans text-sm font-semibold text-harvest">Explore the farm <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></span>
-                  </div>
-                </div>
-              </Link>
-            ) : (
-              <div className="flex h-full min-h-[300px] flex-col justify-end rounded-[2rem] bg-secondary p-8"><h3 className="font-display text-3xl text-emerald">Explore our growing region.</h3><Link href="/farms" className="mt-4 font-semibold text-harvest" data-testid="link-home-farms-empty">See our farms</Link></div>
-            )}
-          </Reveal>
-
-          <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
-            {trees.isLoading ? [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-60 rounded-[1.5rem]" />) : trees.isError ? (
-              <div className="sm:col-span-2"><ErrorState message={errorMessage(trees.error)} onRetry={() => trees.refetch()} /></div>
-            ) : list.length === 0 ? (
-              <div className="rounded-[1.5rem] border border-border bg-card p-8 sm:col-span-2"><p className="font-display text-2xl text-emerald">Find a tree with our team.</p><p className="mt-2 text-muted-foreground">Tell us what you are looking for, or explore how adoption works.</p></div>
-            ) : list.map((t, i) => (
-              <Reveal key={t.id} delay={i * 0.06}>
-                <Link href={`/adopt/${t.id}`} className="group block overflow-hidden rounded-[1.5rem] border border-border bg-card transition-all duration-300 hover:-translate-y-1 hover:border-leaf hover:shadow-lg" data-testid={`card-home-tree-${t.id}`}>
-                  <div className="relative aspect-[16/10] overflow-hidden bg-secondary">
-                    <img src={t.images?.[0]?.url ?? t.image ?? SPECIES.find((s) => s.key === t.species)?.image ?? IMAGES.heroOrchard} alt={t.images?.[0]?.name ?? `${t.species} imagery`} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" loading="lazy" />
-                    <span className="absolute left-3 top-3 rounded-full bg-card/90 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-emerald backdrop-blur">{t.species}</span>
-                    {(t.images?.[0]?.isIllustrative || !(t.images?.[0]?.url ?? t.image)) && <span className="absolute bottom-3 right-3 rounded-full bg-card/90 px-2.5 py-1 text-[10px] text-emerald">Species image</span>}
-                  </div>
-                  <div className="flex items-end justify-between gap-3 p-5">
-                    <div className="min-w-0">
-                      <p className="font-mono text-xs text-harvest">{t.treeCode}</p>
-                      <h3 className="mt-1 truncate font-display text-2xl text-emerald">{t.name}</h3>
-                      <p className="truncate text-sm text-muted-foreground">{t.variety} · {t.farmName}</p>
-                    </div>
-                    <ArrowUpRight className="h-5 w-5 shrink-0 text-emerald transition-transform group-hover:rotate-45" />
-                  </div>
+        <div className="cinema-catalogue-film"><Film media={selection.media} /></div>
+      </div>
+      <div className="cinema-trees">
+        {trees.isLoading && <Skeleton className="h-44 w-full" aria-label={t('Loading trees', 'மரங்கள் ஏற்றப்படுகின்றன')} />}
+        {trees.isError && <div className="cinema-empty" role="status">
+          <p>{t('The catalogue could not load.', 'மரப் பட்டியலை ஏற்ற முடியவில்லை.')}</p>
+          <button className="cinema-link" type="button" onClick={() => void trees.refetch()}>{t('Try again', 'மீண்டும் முயலுங்கள்')}</button>
+        </div>}
+        {trees.isSuccess && !list.length && <div className="cinema-empty">
+          <p>{t('The orchard team can help you find a tree for your family.', 'உங்கள் குடும்பத்திற்கு ஏற்ற மரத்தைக் கண்டுபிடிக்கத் தோட்டக் குழு உதவும்.')}</p>
+          <Link className="cinema-link" href="/contact">{t('Ask about availability', 'கிடைக்கும் மரங்களைப் பற்றி கேளுங்கள்')} <ArrowRight size={15} aria-hidden="true" /></Link>
+        </div>}
+        {list.map((tree) => {
+          const realImage = tree.images?.[0]?.url ?? tree.image;
+          const illustrative = !realImage || tree.images?.[0]?.isIllustrative;
+          const image = realImage ?? SPECIES.find((species) => species.key === tree.species)?.image ?? IMAGES.heroOrchard;
+          return (
+            <article className="cinema-tree" key={tree.id}>
+              <img src={image} alt={illustrative ? t('Illustrative orchard image', 'விளக்கத்திற்கான தோட்டப் படம்') : tree.name} loading="lazy" decoding="async" />
+              <div>
+                <p className="cinema-tree-code">{tree.treeCode} · {tree.variety}</p>
+                <h3>{tree.name}</h3>
+                <p className="cinema-tree-location"><MapPin size={14} aria-hidden="true" />{tree.farmName}{tree.age && ` · ${tree.age}`}</p>
+                <Link className="cinema-link" href={`/adopt/${tree.id}`}>
+                  {tree.adoptionEligible ? t('Pick this tree', 'இந்த மரத்தைத் தேர்வுசெய்க') : t('View tree and availability', 'மரத்தையும் கிடைக்கும் நிலையையும் பாருங்கள்')}
+                  <ArrowUpRight size={15} aria-hidden="true" />
                 </Link>
-              </Reveal>
-            ))}
-            <Link href="/adopt" className="group flex items-center justify-between rounded-[1.5rem] bg-emerald px-6 py-5 font-semibold text-ivory transition-colors hover:bg-leaf sm:col-span-2" data-testid="link-home-all-trees">
-              {trees.data ? `See all ${trees.data.length} trees` : 'See all trees'} <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
-            </Link>
-          </div>
-        </div>
-      </Section>
-    </section>
-  );
-}
-
-function Species() {
-  const trees = useListPublicTrees({});
-  const count = (k: string) => (trees.data ?? []).filter((t) => t.species === k).length;
-  return (
-    <Section>
-      <Reveal>
-        <Eyebrow>Three rhythms of fruit</Eyebrow>
-        <h2 className="mt-4 max-w-3xl text-4xl font-light leading-tight text-emerald md:text-6xl">Choose the tree whose season suits your family.</h2>
-      </Reveal>
-      <div className="mt-14 grid gap-6 md:grid-cols-12">
-        {SPECIES.map((s, i) => (
-          <Reveal key={s.key} delay={i * 0.1} className={i === 0 ? 'md:col-span-6 md:row-span-2' : 'md:col-span-6'}>
-            <Link href={`/adopt?species=${s.key}`} className="group block h-full" data-testid={`link-species-${s.key.toLowerCase()}`}>
-              <div className="relative h-full overflow-hidden rounded-[2rem] bg-emerald">
-                <IllustrativeImage src={s.image} alt={`${s.key} species imagery`} labelPosition="top-left"
-                  className={i === 0 ? 'aspect-[4/5] md:aspect-auto md:h-full md:min-h-[640px]' : 'aspect-[16/10]'}
-                  imgClassName="transition-transform duration-[1.2s] group-hover:scale-105" />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[hsl(160_62%_8%/0.9)] via-transparent to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-6 text-ivory md:p-8">
-                  <div className="flex items-end justify-between gap-4">
-                    <div>
-                      <p className="font-display text-lg text-harvest">{s.tamil}</p>
-                      <h3 className="font-display text-4xl font-light md:text-5xl">{s.key}</h3>
-                    </div>
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ivory text-emerald transition-transform group-hover:rotate-45"><ArrowUpRight className="h-5 w-5" /></span>
-                  </div>
-                  <p className="mt-3 max-w-md text-sm text-ivory/80">{s.line}</p>
-                  <p className="mt-3 font-mono text-[11px] uppercase tracking-widest text-ivory/60" data-testid={`text-species-count-${s.key.toLowerCase()}`}>
-                    {s.season}{trees.data ? ` · ${count(s.key)} listed` : ''}
-                  </p>
-                </div>
               </div>
-            </Link>
-          </Reveal>
-        ))}
-      </div>
-    </Section>
-  );
-}
-
-function HarvestChoices() {
-  const kinds = [
-    { icon: Package, t: 'A fixed quantity', d: 'Your plan names a set amount of fruit, in kilograms or nuts, from your tree’s season.' },
-    { icon: TreeDeciduous, t: 'The full actual harvest', d: 'Whatever your tree truly yields that season, weighed or counted. Good years and lean years alike.' },
-    { icon: Truck, t: 'Delivered, collected or sold', d: 'Depending on the plan, take your fruit home, collect it at the farm, or have it sold and settled to you.' },
-  ];
-  return (
-    <section className="ring-lines relative overflow-hidden bg-emerald text-ivory">
-      <div className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
-        <Reveal>
-          <p className="eyebrow text-harvest">Harvest choices</p>
-          <h2 className="mt-5 max-w-4xl text-4xl font-light leading-tight md:text-6xl">What comes back from your tree is written down before you begin.</h2>
-        </Reveal>
-        <div className="mt-16 grid gap-px overflow-hidden rounded-[2rem] bg-ivory/15 md:grid-cols-3">
-          {kinds.map((k, i) => (
-            <Reveal key={k.t} delay={i * 0.12} className="group bg-emerald p-8 transition-colors hover:bg-[hsl(160_55%_18%)] md:p-10">
-              <k.icon className="h-8 w-8 text-harvest transition-transform duration-500 group-hover:-translate-y-1" strokeWidth={1.4} />
-              <h3 className="mt-8 font-display text-3xl font-light md:text-4xl">{k.t}</h3>
-              <p className="mt-4 leading-relaxed text-ivory/75">{k.d}</p>
-            </Reveal>
-          ))}
-        </div>
-        <Reveal delay={0.2}>
-          <p className="mt-10 flex max-w-3xl items-start gap-3 text-ivory/70">
-            <Scale className="mt-0.5 h-5 w-5 shrink-0 text-harvest" />
-            Harvest yields vary with weather and season. Sale proceeds also depend on market prices and applicable costs. Review your scheme’s quantities, fulfilment and shortfall terms before choosing.
-          </p>
-        </Reveal>
+            </article>
+          );
+        })}
       </div>
     </section>
   );
 }
 
-function Journey() {
-  const steps = [
-    { n: '01', t: 'Choose', d: 'Browse trees by species and farm. Open a tree to read its plans and full terms.' },
-    { n: '02', t: 'Follow', d: 'Through the season, your tree’s record collects care notes and photos from the farm.' },
-    { n: '03', t: 'Harvest', d: 'The fruit is picked, weighed or counted, and handled the way your plan describes.' },
-  ];
+function StoryChapter({ scene, children }: { scene: Scene; children?: React.ReactNode }) {
+  const { t } = useSiteLanguage();
   return (
-    <Section>
-      <div className="grid gap-12 lg:grid-cols-12">
-        <Reveal className="lg:col-span-4">
-          <Eyebrow>A season together</Eyebrow>
-          <h2 className="mt-4 text-4xl font-light leading-tight text-emerald md:text-5xl">From first look to first fruit.</h2>
-          <Link href="/how-it-works" className="mt-8 inline-flex items-center gap-2 rounded-full border border-emerald px-6 py-3 font-semibold text-emerald transition-colors hover:bg-emerald hover:text-ivory" data-testid="link-journey-more">The full journey <ArrowRight className="h-4 w-4" /></Link>
-        </Reveal>
-        <ol className="relative space-y-10 border-l border-leaf/30 pl-8 lg:col-span-8">
-          {steps.map((s, i) => (
-            <Reveal key={s.n} delay={i * 0.1}>
-              <li className="relative">
-                <span className="absolute -left-[2.6rem] top-1 flex h-5 w-5 items-center justify-center rounded-full bg-harvest ring-4 ring-background" />
-                <span className="font-mono text-sm text-harvest">{s.n}</span>
-                <h3 className="mt-1 font-display text-4xl font-light text-emerald">{s.t}</h3>
-                <p className="mt-2 max-w-xl leading-relaxed text-muted-foreground">{s.d}</p>
-              </li>
-            </Reveal>
-          ))}
-        </ol>
-      </div>
-    </Section>
-  );
-}
-
-function Region() {
-  return (
-    <section className="relative">
-      <IllustrativeImage src={IMAGES.farmLandscape} alt="Orchard landscape imagery" className="h-[70vh] min-h-[460px]" />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[hsl(160_62%_8%/0.85)] via-[hsl(160_62%_8%/0.4)] to-transparent" />
-      <div className="absolute inset-0 mx-auto flex max-w-7xl items-center px-5 md:px-8">
-        <Reveal className="max-w-xl text-ivory">
-          <p className="eyebrow text-harvest">Where it grows</p>
-          <h2 className="mt-4 text-4xl font-light leading-tight md:text-6xl">Red soil, hill wind, and the Madurai–Dindigul orchard belt.</h2>
-          <p className="mt-5 text-ivory/80">Each farm page shows its trees, photos and general area, so you know where your fruit comes from.</p>
-          <div className="mt-7 flex flex-wrap gap-3">
-            <Link href="/farms" className="inline-flex items-center gap-2 rounded-full bg-ivory px-6 py-3 font-semibold text-emerald transition-transform hover:-translate-y-0.5" data-testid="link-region-farms">Visit the farms <ArrowRight className="h-4 w-4" /></Link>
-            <Link href="/gift" className="inline-flex items-center gap-2 rounded-full border border-ivory/50 px-6 py-3 font-semibold text-ivory hover:bg-ivory/10" data-testid="link-region-gift">Gift a tree</Link>
-          </div>
-        </Reveal>
+    <section id={scene.id} className={`cinema-chapter ${scene.alignment === 'right' ? 'cinema-chapter-reversed' : ''}`}
+      aria-labelledby={`${scene.id}-heading`}>
+      <div className="cinema-wrap cinema-chapter-grid">
+        <div className="cinema-chapter-film"><Film media={scene.media} /></div>
+        <div className="cinema-copy">
+          <p className="cinema-kicker"><span />{t(...scene.label)}</p>
+          <h2 id={`${scene.id}-heading`}>{t(...scene.heading)}</h2>
+          <p>{t(...scene.body)}</p>
+          {children}
+          <SceneLink scene={scene} />
+        </div>
       </div>
     </section>
   );
 }
 
-function FinalCta() {
+function GrowthChapter() {
+  const { t } = useSiteLanguage();
+  const { track, video, slider, active, enabled, pinned, source, ready, setReady, setFailed, seek, sync } = useGrowthPlayback();
   return (
-    <Section className="pb-24">
-      <Reveal>
-        <div className="relative overflow-hidden rounded-[2.5rem] bg-harvest px-7 py-16 text-ivory md:px-16 md:py-24">
-          <div className="absolute -right-24 -top-24 h-96 w-96 animate-sway rounded-full border-[40px] border-ivory/10" />
-          <h2 className="relative max-w-3xl font-display text-4xl font-light leading-tight md:text-6xl">Somewhere in the orchard, one tree is waiting for your name.</h2>
-          <p className="relative mt-5 max-w-xl text-ivory/85">Browse the trees, sign in with your mobile number, and open any tree to see its plans and availability.</p>
-          <div className="relative mt-9 flex flex-wrap gap-3">
-            <Link href="/adopt" className="rounded-full bg-emerald px-7 py-4 font-semibold transition-transform hover:-translate-y-0.5" data-testid="link-cta-trees">Find your tree</Link>
-            <Link href="/sign-in" className="rounded-full bg-ivory px-7 py-4 font-semibold text-emerald transition-transform hover:-translate-y-0.5" data-testid="link-cta-signup">Mobile sign-in</Link>
-            <Link href="/contact" className="rounded-full border border-ivory/50 px-7 py-4 font-semibold hover:bg-ivory/10" data-testid="link-cta-contact">Ask us anything</Link>
-          </div>
+    <section ref={track} id="growth" className={`cinema-growth ${pinned ? 'cinema-growth-pinned' : ''}`} aria-labelledby="growth-heading">
+      <div className="cinema-growth-stage">
+        <img src={mediaUrl(growth.media, 'webp')} alt="" className="film-image" loading="lazy" decoding="async" />
+        {enabled && <video ref={video} src={source} aria-hidden="true" playsInline muted preload="auto"
+          className={ready ? 'growth-video-ready' : ''} onLoadStart={() => setReady(false)} onLoadedData={() => setReady(true)}
+          onLoadedMetadata={sync} onSeeked={sync} onError={() => setFailed(true)} />}
+        <div className="cinema-growth-shade" />
+        <div className="cinema-wrap cinema-growth-copy">
+          <p className="cinema-kicker"><span />{t(...growth.label)}</p>
+          <h2 id="growth-heading">{t(...growth.heading)}</h2>
+          <p>{t(...growth.body)}</p>
+          {enabled ? (
+            <div className="cinema-growth-controls">
+              <span data-testid="growth-caption">{t(...growthStages[active].label)}</span>
+              <input ref={slider} type="range" min={0} max={growthDuration} step={1 / 24} defaultValue={0}
+                aria-label={t('Explore growth stages', 'வளர்ச்சிப் படிகளைப் பாருங்கள்')} aria-valuetext={t(...growthStages[active].label)}
+                onChange={(event) => seek(event.currentTarget.valueAsNumber, false)} />
+            </div>
+          ) : (
+            <p className="cinema-growth-summary">{t('Seed → Roots → Sapling → Mature tree → Flowering → Fruit', 'விதை → வேர் → இளம் தளிர் → முழு மரம் → பூக்கள் → பழம்')}</p>
+          )}
         </div>
-      </Reveal>
-    </Section>
+      </div>
+    </section>
+  );
+}
+
+function PublicIdentityPreview() {
+  const { t } = useSiteLanguage();
+  const { data } = useListPublicTrees({});
+  const tree = data?.[0];
+  if (!tree) return null;
+  const photo = tree.images?.[0]?.url ?? tree.image;
+  return (
+    <Link className="cinema-identity-preview" href={`/adopt/${tree.id}`}>
+      {photo && <img src={photo} alt="" loading="lazy" />}
+      <span><strong>{tree.name}</strong><span>{tree.treeCode} · {t('Public tree profile', 'மரத்தின் பொதுப் பக்கம்')}</span></span>
+      <ArrowUpRight size={17} aria-hidden="true" />
+    </Link>
+  );
+}
+
+function CarePreview() {
+  const { t } = useSiteLanguage();
+  return (
+    <details className="cinema-care-preview">
+      <summary>{t('Preview the dashboard', 'கணக்கின் முன்னோட்டம்')}</summary>
+      <p>{t('Demonstration. The dashboard shows updates the farm has recorded for your own tree.', 'மாதிரி முன்னோட்டம். உங்கள் மரத்திற்காகப் பண்ணை பதிவு செய்த தகவல்களைக் கணக்கில் காணலாம்.')}</p>
+      <ul>
+        <li>{t('Maintenance notes and growth photographs', 'பராமரிப்புக் குறிப்புகளும் வளர்ச்சிப் படங்களும்')}</li>
+        <li>{t('Seasonal updates and harvest records', 'பருவத் தகவல்களும் அறுவடைப் பதிவுகளும்')}</li>
+      </ul>
+    </details>
+  );
+}
+
+const journeyLinks: { id: string; label: Localized }[] = [
+  { id: selection.id, label: ['Choose', 'தேர்வுசெய்க'] },
+  { id: growth.id, label: ['Follow its growth', 'வளர்ச்சியைக் காணுங்கள்'] },
+  { id: visit.id, label: ['Visit the orchard', 'தோட்டத்திற்கு வாருங்கள்'] },
+  { id: harvest.id, label: ['Share the harvest', 'அறுவடையைப் பகிருங்கள்'] },
+];
+
+const deliverySteps = [
+  { icon: Sprout, label: ['Harvest', 'அறுவடை'] as const },
+  { icon: Leaf, label: ['Inspect', 'தரச் சோதனை'] as const },
+  { icon: PackageCheck, label: ['Pack', 'பொதியிடுதல்'] as const },
+  { icon: Truck, label: ['Deliver', 'விநியோகம்'] as const },
+];
+
+function DeliveryChapter() {
+  const { t } = useSiteLanguage();
+  return (
+    <section id={delivery.id} className="cinema-delivery cinema-wrap" aria-labelledby="delivery-heading">
+      <div className="cinema-copy">
+        <p className="cinema-kicker"><span />{t(...delivery.label)}</p>
+        <h2 id="delivery-heading">{t(...delivery.heading)}</h2>
+        <p>{t(...delivery.body)}</p>
+        <ol>{deliverySteps.map(({ icon: Icon, label }) => <li key={label[0]}><Icon size={19} aria-hidden="true" />{t(label[0], label[1])}</li>)}</ol>
+        <SceneLink scene={delivery} />
+      </div>
+      <img src={mediaUrl(delivery.media, 'webp')} alt={t('Fresh mangoes gathered in a woven basket', 'கூடையில் சேகரிக்கப்பட்ட புதிய மாம்பழங்கள்')} loading="lazy" decoding="async" />
+    </section>
+  );
+}
+
+function ClosingChapter() {
+  const { t } = useSiteLanguage();
+  return (
+    <section className="cinema-closing" aria-labelledby="closing-heading">
+      <img src={mediaUrl(closing.media, 'webp')} alt="" className="film-image" loading="lazy" decoding="async" />
+      <div className="cinema-closing-shade" />
+      <div className="cinema-wrap cinema-closing-content">
+        <img className="cinema-brand" src={`${import.meta.env.BASE_URL}logo.svg`} alt="Pick My Tree" width={62} height={62} />
+        <h2 id="closing-heading">{t(...closing.heading)}</h2>
+        <p>{t(...closing.body)}</p>
+        <div className="cinema-actions">
+          <SceneLink scene={closing} primary />
+          <Link className="cinema-button cinema-button-outline" href="/contact">{t('Talk to our team', 'எங்கள் குழுவைத் தொடர்புகொள்ளுங்கள்')}</Link>
+        </div>
+        <p className="cinema-partner">Powered By Automystics Technologies Pvt Ltd</p>
+      </div>
+    </section>
   );
 }
 
 export default function HomePage() {
-  useSeo('Pick My Tree — Your Tree. Your Harvest. Your Nature.', 'Choose a named mango, guava or coconut tree on a Tamil Nadu farm, follow its season, and receive its harvest the way your plan describes.');
+  const { language, t } = useSiteLanguage();
+  const title = t('Pick My Tree — Your Tree. Your Harvest. Your Happiness.', 'Pick My Tree — உங்கள் மரம். உங்கள் அறுவடை. உங்கள் மகிழ்ச்சி.');
+  const description = t(...opening.body);
+  useSeo(title, description);
+  useCinemaMetadata(title, description, language);
+  useEffect(() => {
+    document.documentElement.lang = language;
+    return () => { document.documentElement.lang = 'en'; };
+  }, [language]);
   return (
-    <MotionConfig reducedMotion="user">
+    <div className="cinema" lang={language}>
       <Hero />
-      <QuickMenu />
-      <TheIdea />
-      <LiveCatalogue />
-      <Species />
-      <HarvestChoices />
-      <Journey />
-      <Region />
-      <FinalCta />
-    </MotionConfig>
+      <nav className="cinema-journey" id="journey" aria-label={t('Orchard journey', 'தோட்டப் பயணம்')}>
+        <div className="cinema-wrap">
+          {journeyLinks.map(({ id, label }) => (
+            <a key={id} href={`#${id}`}>{t(...label)}<ArrowUpRight size={15} aria-hidden="true" /></a>
+          ))}
+        </div>
+      </nav>
+      <TreeDiscovery />
+      <StoryChapter scene={identity}><PublicIdentityPreview /></StoryChapter>
+      <GrowthChapter />
+      <StoryChapter scene={care}><CarePreview /></StoryChapter>
+      <StoryChapter scene={visit} />
+      <StoryChapter scene={harvest} />
+      <DeliveryChapter />
+      <ClosingChapter />
+    </div>
   );
 }
