@@ -3,9 +3,9 @@ import { Link, useParams } from 'wouter';
 import { ArrowLeft, ArrowRight, CalendarCheck, ChevronDown, MapPin, TreeDeciduous } from 'lucide-react';
 import {
   getGetAdoptionCheckoutQueryKey, getGetPublicTreeQueryKey, getListPublicPlansQueryKey,
-  useGetAdoptionCheckout, useGetPublicTree, useListPublicPlans, type CatalogueImage,
+  useGetAdoptionCheckout, useGetPublicTree, useListPublicPlans,
 } from '@workspace/api-client-react';
-import { errorMessage, errorStatus, formatDate, IMAGES, SPECIES, useSeo } from '@/lib/brand';
+import { errorMessage, errorStatus, formatDate, useSeo } from '@/lib/brand';
 import { AvailabilityNote, EmptyState, ErrorState, Eyebrow, Section, StatusPill } from '@/components/site/bits';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -41,7 +41,6 @@ export function TreeDetailPage() {
     <Section className="pb-4 pt-6 md:pb-4 md:pt-6">
       <Link href="/adopt" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-emerald" data-testid="link-back"><ArrowLeft className="h-4 w-4" /> Catalogue</Link>
       <div className="mt-5 flex flex-col gap-5 rounded-[1.75rem] border border-border bg-card p-4 sm:flex-row sm:items-center md:p-5">
-        <TreeThumb images={tree.images ?? []} fallback={tree.image} name={tree.name} species={tree.species} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm text-harvest" data-testid="text-tree-code">{tree.treeCode}</span><StatusPill status={tree.status} /></div>
           <h1 className="mt-1 text-3xl font-light leading-tight text-emerald md:text-4xl" data-testid="text-tree-name">{tree.name}</h1>
@@ -111,15 +110,5 @@ function TreeFacts({ tree }: { tree: { species: string; variety: string; farmNam
       </dl>
       {tree.productiveAssessment && <p className="mt-3 text-sm text-foreground/80"><span className="font-semibold text-emerald">Productive-stage assessment: </span>{tree.productiveAssessment}</p>}
     </div>}
-  </div>;
-}
-
-function TreeThumb({ images, fallback, name, species }: { images: CatalogueImage[]; fallback?: string; name: string; species: string }) {
-  const first = images[0];
-  const src = first?.url ?? fallback ?? SPECIES.find(s => s.key === species)?.image ?? IMAGES.heroOrchard;
-  const illustrative = first ? first.isIllustrative : !fallback;
-  return <div className="relative h-28 w-full shrink-0 overflow-hidden rounded-2xl bg-secondary sm:h-32 sm:w-40">
-    <img src={src} alt={first?.name ?? name} className="h-full w-full object-cover" data-testid="img-tree" />
-    {illustrative && <span className="absolute bottom-2 left-2 rounded-full bg-card/85 px-2 py-0.5 text-[10px] text-soil">Species image</span>}
   </div>;
 }

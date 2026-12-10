@@ -1,14 +1,21 @@
 import { useEffect } from 'react';
-import heroOrchard from '@assets/generated_images/hero-orchard.jpg';
-import mango from '@assets/generated_images/mango.jpg';
-import guava from '@assets/generated_images/guava.jpg';
-import coconut from '@assets/generated_images/coconut.jpg';
-import farmLandscape from '@assets/generated_images/farm-landscape.jpg';
-import harvestHands from '@assets/generated_images/harvest-hands.jpg';
+const media = (name: string) => `${import.meta.env.BASE_URL}cinema/${name}.webp`;
 
-export const IMAGES = { heroOrchard, mango, guava, coconut, farmLandscape, harvestHands };
+export const IMAGES = {
+  heroOrchard: media('opening'),
+  mango: media('growth-fruit'),
+  farmLandscape: media('story'),
+  harvestHands: media('harvest'),
+  care: media('care'),
+  identity: media('identity'),
+};
 
-export const ILLUSTRATIVE_LABEL = 'Species & orchard imagery';
+export const BRAND_NAME = 'Pick My Tree';
+export const brandLogoUrl = Object.values(import.meta.glob<string>('./brand-logo.{png,webp,svg}', {
+  eager: true, query: '?url', import: 'default',
+}))[0];
+
+export const ILLUSTRATIVE_LABEL = 'From the Pick My Tree film';
 
 export const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -51,7 +58,7 @@ export function errorStatus(err: unknown): number | undefined {
 }
 
 export const SPECIES = [
-  { key: 'Mango', tamil: 'மா', image: mango, line: 'The crown of the Madurai–Dindigul belt. Long-lived, generous in a good season, honest about a poor one.', season: 'Typical season: April to June' },
-  { key: 'Guava', tamil: 'கொய்யா', image: guava, line: 'Quick to fruit, often twice a year. A tree that rewards attention with a steady rhythm of harvests.', season: 'Often two flushes a year' },
-  { key: 'Coconut', tamil: 'தென்னை', image: coconut, line: 'The patient palm. Bunches mature through the year, counted nut by nut rather than kilogram by kilogram.', season: 'Harvests through the year' },
+  { key: 'Mango', tamil: 'மா', line: 'The crown of the Madurai–Dindigul belt. Long-lived, generous in a good season, honest about a poor one.', season: 'Typical season: April to June' },
+  { key: 'Guava', tamil: 'கொய்யா', line: 'Quick to fruit, often twice a year. A tree that rewards attention with a steady rhythm of harvests.', season: 'Often two flushes a year' },
+  { key: 'Coconut', tamil: 'தென்னை', line: 'The patient palm. Bunches mature through the year, counted nut by nut rather than kilogram by kilogram.', season: 'Harvests through the year' },
 ] as const;

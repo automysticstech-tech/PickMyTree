@@ -1,3 +1,4 @@
+import { BRAND_NAME, brandLogoUrl } from '@/lib/brand';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { getGetMeQueryKey, useGetMe } from '@workspace/api-client-react';
@@ -26,12 +27,10 @@ const MORE = [
 
 export function Wordmark({ light = false }: { light?: boolean }) {
   return (
-    <span className="flex items-center gap-2.5">
-      <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" className="h-9 w-9" />
-      <span className={cn('flex flex-col leading-none', light ? 'text-ivory' : 'text-emerald')}>
-        <span className="font-display text-[1.15rem] font-semibold tracking-[0.04em]">Pick My Tree</span>
-        <span className="mt-1 font-mono text-[9px] tracking-[0.28em] site-wordmark-tagline opacity-70">ADOPT • GROW • HARVEST</span>
-      </span>
+    <span className={cn('flex items-center', light ? 'text-ivory' : 'text-emerald')}>
+      {brandLogoUrl
+        ? <img src={brandLogoUrl} alt={BRAND_NAME} className="h-10 w-auto max-w-44 object-contain" />
+        : <span className="font-display text-xl font-semibold tracking-wide">{BRAND_NAME}</span>}
     </span>
   );
 }

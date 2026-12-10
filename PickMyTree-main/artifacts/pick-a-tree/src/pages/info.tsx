@@ -114,7 +114,7 @@ export function PassportPage() {
   return (
     <>
       <PageHero eyebrow="Tree Passport" title={<>A tree&rsquo;s life, <em className="text-harvest">on the record</em>.</>}
-        lede="Every adopted tree gets a private Passport. It contains only evidence captured by people on the farm — never generated or staged media." image={IMAGES.coconut} imageAlt="Coconut palm imagery" />
+        lede="Every adopted tree gets a private Passport. It contains only evidence captured by people on the farm — never generated or staged media." image={IMAGES.identity} imageAlt="Wooden tree tag from the Pick My Tree film" />
       <Section>
         <div className="grid gap-px overflow-hidden rounded-[2rem] border border-border bg-border md:grid-cols-2">
           {rows.map(([t, d], i) => (
@@ -168,9 +168,6 @@ export function LearnPage() {
             {articles.map((a, i) => (
               <Reveal key={a.id} delay={(i % 3) * 0.06} className={i === 0 ? 'md:col-span-2' : ''}>
                 <Link href={`/learn/${a.id}`} className="group block" data-testid={`card-article-${a.id}`}>
-                  <div className="aspect-[16/10] overflow-hidden rounded-[1.5rem] bg-secondary">
-                    {a.image ? <img src={a.image} alt="" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" /> : <div className="flex h-full items-center justify-center"><BookOpen className="h-12 w-12 text-leaf/50" strokeWidth={1} /></div>}
-                  </div>
                   <p className="mt-5 eyebrow text-harvest">{a.category}{a.readingMinutes ? ` · ${a.readingMinutes} min` : ''}</p>
                   <h3 className="mt-2 font-display text-3xl leading-tight text-emerald group-hover:underline group-hover:decoration-harvest group-hover:underline-offset-4">{a.title}</h3>
                   <p className="mt-2 text-muted-foreground">{a.excerpt}</p>
@@ -203,7 +200,6 @@ export function ArticlePage() {
           <p className="eyebrow text-harvest">{article.category}{article.readingMinutes ? ` · ${article.readingMinutes} min read` : ''}</p>
           <h1 className="mt-4 text-5xl font-light leading-tight text-emerald" data-testid="text-article-title">{article.title}</h1>
           <p className="mt-5 text-xl leading-relaxed text-muted-foreground">{article.excerpt}</p>
-          {article.image && <img src={article.image} alt="" className="mt-10 w-full rounded-[1.5rem]" />}
           <div className="prose prose-lg mt-10 max-w-none whitespace-pre-line prose-p:text-foreground/85" data-testid="text-article-body">{article.body}</div>
         </article>
       )}
@@ -216,7 +212,7 @@ export function NourishPage() {
   return (
     <>
       <PageHero eyebrow="Nourish · optional" title={<>Extra care, only when <em className="text-harvest">you say yes</em>.</>}
-        lede="Core care is always funded by your adoption. Nourish is a separate, optional recommendation from a qualified agronomist — itemised, explained, and entirely yours to decline." image={IMAGES.guava} imageAlt="Guava species imagery" />
+        lede="Core care is always funded by your adoption. Nourish is a separate, optional recommendation from a qualified agronomist — itemised, explained, and entirely yours to decline." image={IMAGES.care} imageAlt="Tree care in the Pick My Tree film" />
       <Section>
         <div className="grid gap-12 lg:grid-cols-2">
           <Steps items={[

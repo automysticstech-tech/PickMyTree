@@ -132,7 +132,6 @@ export function GuidedCheckout({ data, plans, schemes, preferred, plansFailed, r
   const header = <div ref={topRef} className="scroll-mt-24">
     <Link href={`/adopt/${tree.id}`} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-emerald" data-testid="link-back-tree"><ArrowLeft className="h-4 w-4" />All plans for {tree.name}</Link>
     <div className="mt-4 flex items-center gap-4">
-      {(tree.images?.[0]?.url ?? tree.image) && <img src={tree.images?.[0]?.url ?? tree.image} alt={tree.name} className="h-14 w-14 rounded-xl object-cover" />}
       <div className="min-w-0"><p className="font-mono text-xs text-harvest">{tree.treeCode} · {tree.farmName}</p><h1 className="text-2xl font-light text-emerald md:text-3xl">Adopt {tree.name}</h1></div>
     </div>
     <div className="mt-6"><StepRail steps={STEPS} current={step} onJump={go} /></div>

@@ -52,13 +52,7 @@ export function AdoptPage() {
             {trees.map((t, i) => (
               <Reveal key={t.id} delay={(i % 3) * 0.06}>
                 <Link href={`/adopt/${t.id}`} className="group block" data-testid={`card-tree-${t.id}`}>
-                  <div className="relative aspect-[4/3] overflow-hidden rounded-[1.5rem] bg-secondary">
-                    {(t.images?.[0]?.url ?? t.image) ? <img src={t.images?.[0]?.url ?? t.image} alt={t.images?.[0]?.name ?? t.name} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" /> : (
-                      <div className="flex h-full items-center justify-center"><TreeDeciduous className="h-16 w-16 text-leaf/50" strokeWidth={1} /></div>
-                    )}
-                    <div className="absolute left-3 top-3 flex flex-wrap gap-2"><StatusPill status={t.status} className="bg-card/90" /></div>
-                    {t.images?.[0]?.isIllustrative && <span className="absolute bottom-3 left-3 rounded-full bg-card/85 px-2 py-0.5 text-[10px] text-soil">Species image</span>}
-                  </div>
+                  <div className="flex justify-start"><StatusPill status={t.status} /></div>
                   <div className="mt-4 flex items-start justify-between gap-3">
                     <div>
                       <p className="font-mono text-xs text-harvest">{t.treeCode}</p>
