@@ -1,5 +1,5 @@
 import { BRAND_NAME, brandLogoUrl } from '@/lib/brand';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { getGetMeQueryKey, useGetMe } from '@workspace/api-client-react';
 import { ArrowUpRight, ChevronDown, Menu, Tractor, X } from 'lucide-react';
@@ -155,7 +155,14 @@ function Footer({ compact }: { compact: boolean }) {
 
 export function SiteShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
-  useEffect(() => { window.scrollTo(0, 0); }, [location]);
+  const firstRoute = useRef(true);
+  useEffect(() => {
+    const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    const restore = firstRoute.current && location === '/' &&
+      (window.location.hash || navigation?.type === 'reload' || navigation?.type === 'back_forward');
+    firstRoute.current = false;
+    if (!restore) window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [location]);
   return (
     <div className="flex min-h-[100dvh] flex-col">
       <a className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:bg-ivory focus:p-3 focus:text-emerald" href="#main-content">Skip to content</a>

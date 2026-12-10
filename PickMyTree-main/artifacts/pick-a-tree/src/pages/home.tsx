@@ -1,6 +1,6 @@
 import { mediaUrl } from '@/lib/cinema-media';
 import { useEffect, type ReactNode } from 'react';
-import { ArrowDown, ArrowUpRight, Pause, Play } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, Pause, Play, RotateCcw } from 'lucide-react';
 import { Link } from 'wouter';
 import { useListPublicTrees } from '@workspace/api-client-react';
 import { BRAND_NAME, brandLogoUrl, useSeo } from '@/lib/brand';
@@ -46,9 +46,9 @@ const whatsappNumber = import.meta.env.VITE_PUBLIC_WHATSAPP_NUMBER as string | u
 const whatsappUrl = whatsappNumber && /^\+[1-9]\d{7,14}$/.test(whatsappNumber)
   ? `https://wa.me/${whatsappNumber.slice(1)}` : null;
 
-function FilmActions({ cue }: { cue: Cue }) {
+function FilmActions({ cue, explore }: { cue: Cue; explore: () => void }) {
   const { t } = useSiteLanguage();
-  if (cue.action === 'opening') return <a className="journey-scroll" href="#story">
+  if (cue.action === 'opening') return <a className="journey-scroll" href="#story" onClick={explore}>
     {t('Scroll to discover', 'தொடர்ந்து அறியுங்கள்')} <ArrowDown size={16} aria-hidden="true" />
   </a>;
   const action = cue.action && actions[cue.action];
@@ -67,11 +67,12 @@ function FilmActions({ cue }: { cue: Cue }) {
   </div>;
 }
 
-function ChapterNavigation({ current }: { current: ChapterId }) {
+function ChapterNavigation({ current, explore }: { current: ChapterId; explore: () => void }) {
   const { t } = useSiteLanguage();
   const label = t('Film chapters', 'திரைப்பட அத்தியாயங்கள்');
+  const chapter = chapters.find((item) => item.id === current);
   const links = (onSelect?: () => void) => chapters.map((chapter, index) => (
-    <li key={chapter.id}><a href={`#${chapter.id}`} onClick={onSelect}
+    <li key={chapter.id}><a href={`#${chapter.id}`} onClick={() => { explore(); onSelect?.(); }}
       aria-current={current === chapter.id ? 'location' : undefined}>
       <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span> {t(...chapter.label)}
     </a></li>
@@ -79,7 +80,9 @@ function ChapterNavigation({ current }: { current: ChapterId }) {
   return <>
     <nav className="journey-rail" aria-label={label}><ol>{links()}</ol></nav>
     <details className="journey-menu">
-      <summary aria-label={label}>{t('Chapters', 'அத்தியாயங்கள்')}</summary>
+      <summary aria-label={chapter ? `${label} · ${t(...chapter.label)}` : label}>
+        <span>{chapter ? t(...chapter.label) : t('Chapters', 'அத்தியாயங்கள்')}</span>
+      </summary>
       <nav aria-label={label}><ol>{links(() => {
         document.querySelector<HTMLDetailsElement>('.journey-menu')?.removeAttribute('open');
       })}</ol></nav>
@@ -95,7 +98,7 @@ function BrandTitle({ closing = false }: { closing?: boolean }) {
   </div>;
 }
 
-function Panel({ cue, index, current }: { cue: Cue; index: number; current: boolean }) {
+function Panel({ cue, index, current, explore, replayCount }: { cue: Cue; index: number; current: boolean; explore: () => void; replayCount: number }) {
   const { t } = useSiteLanguage();
   const first = cue.chapter === 'opening';
   const last = cue.chapter === 'closing';
@@ -113,7 +116,7 @@ function Panel({ cue, index, current }: { cue: Cue; index: number; current: bool
     <section id={startsChapter ? cue.chapter : undefined} data-journey-cue={index}
       aria-labelledby={`journey-heading-${index}`}
       className={`journey-panel journey-panel-${cue.chapter} journey-align-${cue.side ?? 'left'}${current ? ' is-current' : ''}`}>
-      <div className="journey-copy">
+      <div className="journey-copy" key={first ? replayCount : undefined}>
         {cue.eyebrow && <p className="journey-kicker">{t(...cue.eyebrow)}</p>}
         {opening}
         {(first || last) && <BrandTitle closing={last} />}
@@ -124,7 +127,7 @@ function Panel({ cue, index, current }: { cue: Cue; index: number; current: bool
         </Heading>
         {cue.body && <p className="journey-body">{t(...cue.body)}</p>}
         {cue.action === 'identity' && <TreeProfile />}
-        <FilmActions cue={cue} />
+        <FilmActions cue={cue} explore={explore} />
         {last && <p className="journey-credit">Powered By Automystics Technologies Pvt Ltd</p>}
       </div>
     </section>
@@ -145,7 +148,7 @@ export default function HomePage() {
   const film = useJourneyPlayback();
   const cue = cues[film.active];
   return (
-    <div className={`cinema journey${film.staticMode ? ' journey-static' : ''}`} lang={language}>
+    <div className={`cinema journey${film.staticMode ? ' journey-static' : ''}`} lang={language} data-mode={film.mode} data-frame-ready={film.videoReady}>
       <div className="journey-stage" data-chapter={cue.chapter} data-side={cue.side ?? 'left'}>
         <img className="journey-poster" src={mediaUrl(film.poster, 'webp')} alt="" decoding="async"
           srcSet={film.poster === 'opening' ? `${mediaUrl('opening-mobile', 'webp')} 720w, ${mediaUrl('opening', 'webp')} 1280w` : undefined}
@@ -157,21 +160,25 @@ export default function HomePage() {
           onSeeked={film.showDecodedFrame}
           onError={() => film.setFailed(true)} />}
         <div className="journey-shade" />
-        <ChapterNavigation current={cue.chapter} />
+        <ChapterNavigation current={cue.chapter} explore={film.explore} />
         <div className="journey-tools">
           <Link className="journey-skip" href="/adopt" aria-label={t('Skip film and explore trees', 'திரைப்படத்தைத் தவிர்த்து மரங்களைக் காணுங்கள்')}>
             <span className="journey-skip-wide">{t('Skip film · Explore trees', 'திரைப்படத்தைத் தவிர்த்து மரங்களைக் காணுங்கள்')}</span>
             <span className="journey-skip-small">{t('Explore trees', 'மரங்களைக் காணுங்கள்')}</span>
             <ArrowUpRight size={15} aria-hidden="true" />
           </Link>
-          {film.canAnimate && <button type="button" onClick={film.togglePause}
-            aria-label={film.paused ? t('Resume film motion', 'திரைப்பட இயக்கத்தைத் தொடருங்கள்') : t('Pause film motion', 'திரைப்பட இயக்கத்தை இடைநிறுத்துங்கள்')}>
-            {film.paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
-          </button>}
+          {film.canAnimate && (film.mode === 'finished'
+            ? <button type="button" data-journey-playback onClick={film.replay} aria-label={t('Replay cinematic journey', 'திரைப்படப் பயணத்தை மீண்டும் தொடங்குங்கள்')}>
+              <RotateCcw size={16} aria-hidden="true" />
+            </button>
+            : <button type="button" data-journey-playback onClick={film.togglePause}
+              aria-label={film.mode === 'automatic' ? t('Pause cinematic journey', 'திரைப்படப் பயணத்தை இடைநிறுத்துங்கள்') : t('Resume cinematic journey', 'திரைப்படப் பயணத்தைத் தொடருங்கள்')}>
+              {film.mode === 'automatic' ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+            </button>)}
         </div>
       </div>
       <div className="journey-track" ref={film.track}>
-        {cues.map((item, index) => <Panel key={item.frame} cue={item} index={index} current={index === film.active} />)}
+        {cues.map((item, index) => <Panel key={item.frame} cue={item} index={index} current={index === film.active} explore={film.explore} replayCount={film.replayCount} />)}
       </div>
     </div>
   );

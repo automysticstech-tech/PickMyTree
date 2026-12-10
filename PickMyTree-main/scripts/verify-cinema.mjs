@@ -94,12 +94,13 @@ test('one persistent full-viewport film seeks forward and backward across chapte
     await seekTo(page, 5, 407 / 24);
     assert.equal(await video.getAttribute('data-test-persistent'), 'yes');
     const surface = page.locator('canvas.journey-video-ready');
+    await page.getByRole('button', { name: 'Resume cinematic journey' }).click();
+    await page.getByRole('button', { name: 'Pause cinematic journey' }).click();
     const held = await surface.getAttribute('data-frame');
-    await page.getByRole('button', { name: 'Pause film motion' }).click();
     assert.equal(await video.count(), 1);
-    assert.equal(await surface.getAttribute('data-frame'), held);
-    await page.getByRole('button', { name: 'Resume film motion' }).click();
-    await page.waitForFunction(() => Math.abs(document.querySelector('.journey video')?.currentTime - 407 / 24) < 0.23);
+    await page.waitForFunction((frame) => document.querySelector('canvas')?.dataset.frame === frame, held);
+    await page.getByRole('button', { name: 'Resume cinematic journey' }).click();
+    await page.waitForFunction((frame) => Number(document.querySelector('canvas')?.dataset.frame) > Number(frame), held);
     await hasNoHorizontalOverflow(page);
   });
 });
@@ -245,14 +246,19 @@ test('rapid reversals keep a visible frame and settle on the final scroll target
   await withPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 }, async (page) => {
     await page.goto(origin, { waitUntil: 'domcontentloaded' });
     await page.locator('canvas.journey-video-ready').waitFor();
-    const initialFrame = await page.locator('canvas.journey-video-ready').getAttribute('data-frame');
     await page.mouse.move(960, 540);
+    const beforeWheel = await page.evaluate(() => window.scrollY);
     await page.mouse.wheel(0, 400);
-    await page.waitForFunction(() => window.scrollY >= 395);
-    await page.waitForFunction((first) => Number(document.querySelector('canvas')?.dataset.frame) > first, Number(initialFrame));
-    const forwardFrame = await page.locator('canvas.journey-video-ready').getAttribute('data-frame');
+    await page.waitForFunction((start) => {
+      const track = document.querySelector('.journey-track');
+      const next = track.querySelector('[data-journey-cue="1"]').offsetTop;
+      const expected = Math.round(-track.getBoundingClientRect().top / next * 83);
+      return window.scrollY >= start + 390 && Math.abs(Number(document.querySelector('canvas').dataset.frame) - expected) <= 1;
+    }, beforeWheel);
+    const forward = await page.evaluate(() => [window.scrollY, Number(document.querySelector('canvas').dataset.frame)]);
     await page.mouse.wheel(0, -250);
-    await page.waitForFunction((forward) => Number(document.querySelector('canvas')?.dataset.frame) < forward, Number(forwardFrame));
+    await page.waitForFunction(([position, frame]) => window.scrollY < position - 240 &&
+      Number(document.querySelector('canvas')?.dataset.frame) < frame, forward);
     await seekTo(page, 10, 569 / 24);
     const observed = await page.evaluate(async () => {
       const canvas = document.querySelector('.journey canvas');
@@ -275,7 +281,87 @@ test('rapid reversals keep a visible frame and settle on the final scroll target
     assert(observed.duringSeeks.every(({ frame, visible }) => Number.isFinite(frame) && visible === 'visible'));
     await seekTo(page, 15, 788 / 24);
     await capture(page, 'desktop-retina-orchard.png');
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.reload({ waitUntil: 'load' });
+    await page.locator('canvas.journey-video-ready').waitFor();
+    assert.equal(await page.locator('.journey').getAttribute('data-mode'), 'manual');
     await seekTo(page, 5, 407 / 24);
+  });
+});
+
+
+test('the film starts on the orchard, advances unattended, pauses on input and resumes in place', async () => {
+  await withPage({ viewport: { width: 1440, height: 900 } }, async (page) => {
+    await page.goto(origin, { waitUntil: 'domcontentloaded' });
+    const journey = page.locator('.journey');
+    const surface = page.locator('canvas.journey-video-ready');
+    await surface.waitFor();
+    assert.equal(await journey.getAttribute('data-mode'), 'automatic');
+    assert.equal(await page.locator('.journey-stage').getAttribute('data-chapter'), 'opening');
+    await page.waitForFunction(() => document.querySelector('.journey-stage')?.dataset.chapter === 'story', null, { timeout: 25_000 });
+    await page.keyboard.press('Escape');
+    assert.equal(await journey.getAttribute('data-mode'), 'paused');
+    const frozen = await page.evaluate(() => [window.scrollY, document.querySelector('canvas').dataset.frame]);
+    await page.waitForTimeout(650);
+    assert.deepEqual(await page.evaluate(() => [window.scrollY, document.querySelector('canvas').dataset.frame]), frozen);
+    await page.getByRole('button', { name: 'Resume cinematic journey' }).click();
+    await page.waitForFunction(([scroll, frame]) => window.scrollY > scroll &&
+      Number(document.querySelector('canvas').dataset.frame) > Number(frame), frozen);
+    await page.mouse.move(850, 450);
+    await page.mouse.wheel(0, 180);
+    await page.waitForFunction(() => document.querySelector('.journey')?.dataset.mode === 'manual');
+    const settled = await page.evaluate(() => window.scrollY);
+    await page.waitForTimeout(550);
+    assert.equal(await page.evaluate(() => window.scrollY), settled);
+  });
+});
+
+test('the finale stops without looping and replay returns to the drone opening', async () => {
+  await withPage({ viewport: { width: 1440, height: 900 } }, async (page) => {
+    await page.goto(origin, { waitUntil: 'domcontentloaded' });
+    await page.locator('canvas.journey-video-ready').waitFor();
+    await page.locator('.journey-rail a[href="#closing"]').click();
+    const travel = await page.locator('#closing').evaluate((panel) => panel.offsetHeight - innerHeight);
+    await seekTo(page, 22, 1357 / 24, travel * 0.9);
+    await page.getByRole('button', { name: 'Resume cinematic journey' }).click();
+    const replay = page.getByRole('button', { name: 'Replay cinematic journey' });
+    await replay.waitFor();
+    const final = await page.evaluate(() => [window.scrollY, document.querySelector('canvas').dataset.frame]);
+    assert.equal(final[1], '1363');
+    await page.waitForTimeout(500);
+    assert.deepEqual(await page.evaluate(() => [window.scrollY, document.querySelector('canvas').dataset.frame]), final);
+    await capture(page, 'automatic-finale.png');
+    await replay.click();
+    await page.waitForFunction(() => document.querySelector('.journey-stage')?.dataset.chapter === 'opening');
+    assert.equal(await page.locator('.journey').getAttribute('data-mode'), 'automatic');
+    assert.equal(await page.evaluate(() => location.hash), '');
+  });
+});
+
+test('touching the mobile film and backgrounding the tab stop automatic movement', async () => {
+  await withPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, async (page) => {
+    await page.goto(origin, { waitUntil: 'domcontentloaded' });
+    await page.locator('canvas.journey-video-ready').waitFor();
+    await page.touchscreen.tap(200, 120);
+    await page.getByRole('button', { name: 'Resume cinematic journey' }).waitFor();
+    assert.equal(await page.locator('.journey').getAttribute('data-mode'), 'paused');
+    await page.getByRole('button', { name: 'Resume cinematic journey' }).click();
+    await page.getByTestId('button-menu').click();
+    const navigation = page.locator('#site-mobile-menu');
+    await navigation.waitFor();
+    await navigation.dispatchEvent('wheel', { deltaY: 100 });
+    assert.equal(await page.locator('.journey').getAttribute('data-mode'), 'paused');
+    await page.getByTestId('button-menu').click();
+    await page.locator('#site-mobile-menu').waitFor({ state: 'hidden' });
+    await page.getByRole('button', { name: 'Resume cinematic journey' }).click();
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    assert.equal(await page.locator('.journey').getAttribute('data-mode'), 'paused');
+    await page.getByRole('link', { name: /Skip film/ }).click();
+    await page.waitForURL('**/adopt');
+    await page.locator('.journey').waitFor({ state: 'detached' });
   });
 });

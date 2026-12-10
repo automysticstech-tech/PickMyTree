@@ -290,3 +290,25 @@
 
 .journey-heading-line { display: block; }
 .journey-panel-closing h2 { font-size: clamp(3rem, 6.4vw, 6.4rem); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .journey:is([data-mode="paused"], [data-mode="automatic"][data-frame-ready="false"])
+    .is-current :is(.journey-word, .journey-word-mask, .journey-body, .journey-actions, .journey-kicker, .journey-brand, .journey-values > span) {
+    animation-play-state: paused;
+  }
+}
+
+@media (max-width: 71.99rem) {
+  .journey-menu summary { max-width: min(37vw, 11rem); }
+  .journey-menu summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .journey-stage::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: var(--gold);
+    transform: scaleX(var(--journey-progress, 0));
+    transform-origin: left;
+    pointer-events: none;
+  }
+}
