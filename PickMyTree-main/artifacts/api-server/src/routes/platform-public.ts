@@ -1,0 +1,83 @@
+import { Router, type IRouter } from "express";
+import { and, eq, ilike, or } from "drizzle-orm";
+import { db, workflowRecords, consentEvents } from "@workspace/db";
+import {
+  ListPublicTreesQueryParams, ListPublicTreesResponse, GetPublicTreeResponse, ListPublicPlansResponse,
+  ListPublicFarmsResponse, ListArticlesResponse, SubmitEnquiryBody, SubmitEnquiryResponse, GetReadinessResponse,
+} from "@workspace/api-zod";
+import { PlatformError } from "../lib/platform/access";
+import { isPublicFarm, isPublicTree, farmDTO, photos } from "../lib/platform/catalogue";
+import { currentApproval, treeOffers, offerFromApproval, capacityUsed } from "../lib/platform/adoption-eligibility";
+import { paymentAvailability } from "../lib/platform/razorpay";
+import { publishedSchemesForTree, publishedPlanListings } from "../lib/platform/public-schemes";
+const router: IRouter = Router();
+
+router.get("/v1/readiness", async (_req, res): Promise<void> => {
+  const trees = await treeInventory(), payment = paymentAvailability();
+  const open = payment.acceptingPayments && trees.some(t => t.adoptionEligible);
+  res.json(GetReadinessResponse.parse({
+    adoptionsOpen: open,
+    message: open ? (payment.mode === "test" ? "Checkout is available in a non-live payment environment. No real funds are collected." : "Choose an available tree and approved scheme to continue to secure checkout.") : "Check each tree's current verification, scheme and payment availability.",
+    gates: ["Real farm authority and verified tree evidence", "Approved scheme terms and harvest remedies", "Connected and verified payment gateway", "Complete commercial and fulfilment workflows"],
+  }));
+});
+router.get("/v1/public/farms", async (_req, res): Promise<void> => {
+  const farms = await db.select().from(workflowRecords).where(eq(workflowRecords.module, "farms"));
+  const listings = await Promise.all(farms.filter(isPublicFarm).map(async f => ({ ...(await farmDTO(f)), isSample: !(await currentApproval(f)) })));
+  res.json(ListPublicFarmsResponse.parse(listings.map(f => ({ ...f, image: f.images[0]?.url }))));
+});
+export async function treeInventory() {
+  const farms = (await db.select().from(workflowRecords).where(eq(workflowRecords.module, "farms"))).filter(isPublicFarm);
+  const trees = (await db.select().from(workflowRecords).where(eq(workflowRecords.module, "trees"))).filter(isPublicTree);
+  const listings = await Promise.all(trees.map(async t => {
+    const farm = farms.find(f => f.id === t.farmId);
+    if (!farm) return null;
+    const images = await photos(t.data.imageIds);
+    const approval = await currentApproval(t), offers = await treeOffers(t), used = await capacityUsed(t.id, paymentAvailability().mode);
+    const units = used.reduce((sum, o) => sum + o.capacityBps, 0);
+    const available = offers.some(a => {
+      const c = a.snapshot.configuration as { allocationType: string; maxAdopters: number; sharePercent: number };
+      const weight = c.allocationType === "fixed-quantity" ? Math.ceil(10000 / c.maxAdopters) : c.allocationType === "exclusive-harvest" ? 10000 : Math.ceil(c.sharePercent * 100);
+      return units + weight <= 10000 && used.filter(o => o.approvalId === a.id).length < c.maxAdopters;
+    });
+    return { id: t.id, treeCode: t.data.treeCode, name: t.title, species: t.data.species, variety: t.data.variety,
+      farmName: farm.title, zone: t.data.zone, status: t.status, description: t.data.description, age: t.data.age,
+      inspectedAt: approval?.snapshot.inspectedOn ?? t.data.inspectedAt, productiveAssessment: t.data.productiveAssessment,
+      images, image: images[0]?.url, farmId: farm.id, isSample: !approval,
+      adoptionEligible: available };
+  }));
+  return listings.filter((t): t is NonNullable<typeof t> => t !== null);
+}
+router.get("/v1/public/trees", async (req, res): Promise<void> => {
+  const query = ListPublicTreesQueryParams.parse(req.query);
+  const trees = (await treeInventory()).filter(t => (!query.species || String(t.species).toLowerCase() === query.species.toLowerCase()) &&
+    (!query.search || `${t.name} ${t.variety} ${t.treeCode}`.toLowerCase().includes(query.search.toLowerCase())));
+  res.json(ListPublicTreesResponse.parse(trees));
+});
+router.get("/v1/public/plans", async (_req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json(ListPublicPlansResponse.parse(await publishedPlanListings()));
+});
+router.get("/v1/public/trees/:id", async (req, res): Promise<void> => {
+  const tree = (await treeInventory()).find(t => t.id === req.params.id || t.treeCode === req.params.id);
+  if (!tree) throw new PlatformError(404, "This tree is not in the public directory.");
+  const [record] = await db.select().from(workflowRecords).where(eq(workflowRecords.id, tree.id));
+  res.json(GetPublicTreeResponse.parse({ tree, schemes: await publishedSchemesForTree(record!) }));
+});
+router.get("/v1/public/articles", async (_req, res): Promise<void> => {
+  const articles = await db.select().from(workflowRecords).where(and(eq(workflowRecords.module, "articles"), eq(workflowRecords.status, "published")));
+  res.json(ListArticlesResponse.parse(articles.map(a => ({ id: a.id, title: a.title, category: a.data.category,
+    excerpt: a.data.excerpt, body: a.data.body, readingMinutes: a.data.readingMinutes }))));
+});
+router.post("/v1/public/enquiries", async (req, res): Promise<void> => {
+  const input = SubmitEnquiryBody.parse(req.body);
+  if (input.consent !== true) throw new PlatformError(400, "Please explicitly consent to being contacted about this enquiry.");
+  if (input.eventDate && (!/^\d{4}-\d{2}-\d{2}$/.test(input.eventDate) || Number.isNaN(Date.parse(input.eventDate)))) throw new PlatformError(400, "Event date must be a valid date.");
+  const id = await db.transaction(async tx => {
+    const [row] = await tx.insert(workflowRecords).values({ module: "enquiries", title: `${input.kind} enquiry`, status: "new", data: { ...input, consent: undefined } }).returning();
+    await tx.insert(consentEvents).values({ recordId: row!.id, purpose: "enquiry-contact", version: "enquiry-contact-1", accepted: "true" });
+    return row!.id;
+  });
+  res.status(201).json(SubmitEnquiryResponse.parse({ id, message: "Your enquiry has been recorded. Keep this reference for follow-up. This does not reserve a tree or confirm an order." }));
+});
+export default router;
