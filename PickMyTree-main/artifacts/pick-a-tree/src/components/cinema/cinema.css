@@ -226,6 +226,7 @@
   cursor: pointer;
 }
 .journey-tools button { width: 2.65rem; }
+.journey-tools button.journey-retry { width: auto; padding-inline: .65rem; }
 .journey-skip, .journey-menu summary { padding: .48rem .72rem; }
 .journey :is(a, button, summary):focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 

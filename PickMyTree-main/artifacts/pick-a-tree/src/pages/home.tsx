@@ -154,7 +154,7 @@ export default function HomePage() {
           style={{ backgroundImage: `url("${mediaUrl(cue.poster, 'webp')}")` }} />}
         <img className="journey-poster" src={mediaUrl(film.poster, 'webp')} alt="" decoding="async"
           srcSet={film.poster === 'opening' ? `${mediaUrl('opening-mobile', 'webp')} 720w, ${mediaUrl('opening', 'webp')} 1280w` : undefined}
-          sizes="100vw" fetchPriority="high" onLoad={() => film.setPosterReady(true)} onError={() => film.setPosterReady(true)} />
+          sizes="100vw" fetchPriority="high" />
         <canvas ref={film.surface} className={film.videoReady ? 'journey-video-ready' : ''} aria-hidden="true" />
         {film.enabled && <video src={film.source} ref={film.player} className="journey-decoder"
           muted playsInline preload={film.mode === 'automatic' ? 'auto' : 'metadata'} aria-hidden="true"
@@ -173,6 +173,10 @@ export default function HomePage() {
             <span className="journey-skip-small">{t('Explore trees', 'மரங்களைக் காணுங்கள்')}</span>
             <ArrowUpRight size={15} aria-hidden="true" />
           </Link>
+          {film.canRetry && <button type="button" data-journey-playback className="journey-retry" onClick={film.retry}
+            aria-label={t('Video unavailable. Retry film', 'திரைப்படம் கிடைக்கவில்லை. மீண்டும் முயலுங்கள்.')}>
+            <RotateCcw size={16} aria-hidden="true" /> {t('Retry film', 'மீண்டும் முயலுங்கள்')}
+          </button>}
           {film.canAnimate && (film.mode === 'finished'
             ? <button type="button" data-journey-playback onClick={film.replay} aria-label={t('Replay cinematic journey', 'திரைப்படப் பயணத்தை மீண்டும் தொடங்குங்கள்')}>
               <RotateCcw size={16} aria-hidden="true" />

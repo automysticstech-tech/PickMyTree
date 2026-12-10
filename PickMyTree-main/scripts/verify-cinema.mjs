@@ -422,3 +422,53 @@ test('autoplay rejection leaves a visible frame and can start from a user gestur
     }, frame);
   });
 });
+
+test('a reload at the top starts the film again', async () => {
+  await withPage({}, async (page) => {
+    await page.goto(origin, { waitUntil: 'domcontentloaded' });
+    await page.locator('canvas.journey-video-ready').waitFor();
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.querySelector('.journey')?.dataset.phase === 'auto-playing' &&
+      Number(document.querySelector('canvas')?.dataset.frame) > 4);
+  });
+});
+
+test('a silent media stall unlocks the still journey and can be retried', async () => {
+  await withPage({}, async (page) => {
+    let unblock;
+    const pending = new Promise((resolve) => { unblock = resolve; });
+    await page.route('**/journey.mp4', async (route) => {
+      await pending;
+      await route.continue().catch(() => {});
+    });
+    try {
+      await page.goto(origin, { waitUntil: 'domcontentloaded' });
+      const retry = page.getByRole('button', { name: 'Video unavailable. Retry film' });
+      await retry.waitFor({ timeout: 15_000 });
+      assert.equal(await page.locator('.journey video').count(), 0);
+      await page.locator('.journey-rail a[href="#growth"]').click();
+      await page.waitForFunction(() => document.querySelector('.journey-stage')?.dataset.chapter === 'growth');
+      assert.equal(await page.getByRole('link', {name: 'Skip film and explore trees'}).getAttribute('href'), '/adopt');
+      unblock();
+      await retry.click();
+      await page.waitForFunction(() => document.querySelector('.journey')?.dataset.phase === 'auto-playing' &&
+        Number(document.querySelector('canvas')?.dataset.frame) > 504);
+    } finally {
+      unblock();
+    }
+  });
+});
+
+test('native playback advances if the browser stops delivering frame callbacks', async () => {
+  await withPage({}, async (page) => {
+    await page.addInitScript(() => {
+      HTMLVideoElement.prototype.requestVideoFrameCallback = () => 1;
+      HTMLVideoElement.prototype.cancelVideoFrameCallback = () => {};
+    });
+    await page.goto(origin, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.querySelector('.journey')?.dataset.phase === 'auto-playing' &&
+      Number(document.querySelector('canvas')?.dataset.frame) >= 12);
+  });
+});

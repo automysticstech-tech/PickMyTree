@@ -5,6 +5,8 @@ import { cues, filmFrames, framesPerSecond } from './timeline';
 // Starting one frame in forces a real first seek. Some decoders report loadeddata
 // at timestamp zero before drawImage can copy a valid picture.
 const firstSeekFrame = 1;
+const mediaTimeoutMs = 10_000;
+const reloadPositionKey = 'pmt-journey-position';
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
 
 type JourneyMode = 'automatic' | 'manual' | 'paused' | 'finished';
@@ -37,12 +39,20 @@ export function useJourneyPlayback() {
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [active, setActive] = useState(0);
   const [poster, setPoster] = useState('opening');
-  const [posterReady, setPosterReady] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const reloadY = useRef(0);
   const [mode, setMode] = useState<JourneyMode>(() => {
     const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-    const restored = navigation?.type === 'reload' || navigation?.type === 'back_forward';
+    if (navigation?.type === 'reload') {
+      try {
+        reloadY.current = Number(sessionStorage.getItem(reloadPositionKey)) || 0;
+      } catch {
+        // Browser storage can be restricted in embedded previews.
+      }
+    }
+    const restored = navigation?.type === 'back_forward' ||
+      (navigation?.type === 'reload' && Math.max(window.scrollY, reloadY.current) >= window.innerHeight);
     return autoIntroduced || restored || window.location.hash || document.hidden ? 'manual' : 'automatic';
   });
   const modeRef = useRef(mode);
@@ -52,7 +62,7 @@ export function useJourneyPlayback() {
   const refresh = useRef<() => void>(() => {});
   const [reduced, setReduced] = useState(() => window.matchMedia(reducedMotionQuery).matches);
   const saveData = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
-  const enabled = posterReady && !reduced && !saveData && !failed;
+  const enabled = !reduced && !saveData && !failed;
   const still = reduced || saveData || failed;
   function updateBuffering(value: boolean) {
     if (waiting.current === value) return;
@@ -110,6 +120,7 @@ export function useJourneyPlayback() {
     let programmedY = window.scrollY;
     let raf: number | null = null;
     let frameCallback: number | null = null;
+    let lastNativeFrameAt = 0;
     let observedVideo: HTMLVideoElement | null = null;
     let disposed = false;
 
@@ -135,12 +146,14 @@ export function useJourneyPlayback() {
 
     const watchFrames = (video: HTMLVideoElement) => {
       if (!video.requestVideoFrameCallback || frameCallback !== null) return;
-      frameCallback = video.requestVideoFrameCallback((_now, metadata) => {
+      frameCallback = video.requestVideoFrameCallback((now, metadata) => {
         frameCallback = null;
         if (disposed || player.current !== video || modeRef.current !== 'automatic' || !playbackStarted.current) return;
         if (!video.seeking && !video.paused) {
           const frame = Math.min(filmFrames - 1, Math.round(metadata.mediaTime * framesPerSecond));
-          paint(video, frame);
+          lastNativeFrameAt = now;
+          // A callback can arrive late after the animation-frame fallback painted.
+          if (frame >= (presentedFrame.current ?? 0)) paint(video, frame);
         }
         watchFrames(video);
       });
@@ -163,6 +176,7 @@ export function useJourneyPlayback() {
       video.playbackRate = cueRate(cueAtFrame(frame));
       playbackStarted.current = true;
       observedVideo = video;
+      lastNativeFrameAt = performance.now();
       watchFrames(video);
       void video.play().catch((error: DOMException) => {
         if (disposed || player.current !== video || modeRef.current !== 'automatic' || !playbackStarted.current) return;
@@ -177,7 +191,7 @@ export function useJourneyPlayback() {
       if (video && autoStartFrame.current !== null) start(video, autoStartFrame.current);
     };
 
-    const update = () => {
+    const update = (now: number) => {
       raf = null;
       if (!offsets.length) return;
       const video = player.current;
@@ -195,7 +209,8 @@ export function useJourneyPlayback() {
         } else {
           if (!playbackStarted.current) start(video, autoStartFrame.current ?? scrollFrame);
           if (playbackStarted.current && !waiting.current) {
-            if (!video.requestVideoFrameCallback && !video.paused && video.readyState >= 2) {
+            if ((!video.requestVideoFrameCallback || now - lastNativeFrameAt > 350) &&
+                !video.seeking && !video.paused && video.readyState >= 2) {
               paint(video, Math.min(filmFrames - 1, Math.floor(video.currentTime * framesPerSecond)));
             }
             if (video.ended && video.readyState >= 2) paint(video, filmFrames - 1);
@@ -238,7 +253,23 @@ export function useJourneyPlayback() {
 
     const schedule = () => { if (raf === null) raf = requestAnimationFrame(update); };
     scheduleFrame.current = schedule;
+    let lastPosition: 'opening' | 'story' | null = null;
+    const rememberPosition = () => {
+      const position = window.scrollY >= window.innerHeight ? 'story' : 'opening';
+      if (position === lastPosition) return;
+      lastPosition = position;
+      try {
+        sessionStorage.setItem(reloadPositionKey, String(window.scrollY));
+      } catch {
+        // Keep the film usable in contexts without browser storage.
+      }
+    };
+    const saveOnExit = () => {
+      lastPosition = null;
+      rememberPosition();
+    };
     const onScroll = () => {
+      rememberPosition();
       if (modeRef.current === 'automatic' && Math.abs(window.scrollY - programmedY) > 1) changeMode('manual');
       schedule();
     };
@@ -252,12 +283,18 @@ export function useJourneyPlayback() {
     const measure = () => {
       offsets = panels.map((panel) => panel.offsetTop);
       limit = Math.max(0, element.offsetHeight - window.innerHeight);
+      if (reloadY.current >= window.innerHeight && modeRef.current === 'manual') {
+        const savedY = Math.min(reloadY.current, window.scrollY + element.getBoundingClientRect().top + limit);
+        reloadY.current = 0;
+        if (window.scrollY < window.innerHeight) window.scrollTo({ top: savedY, behavior: 'instant' });
+      }
       schedule();
     };
     const observer = new ResizeObserver(measure);
     panels.forEach((panel) => observer.observe(panel));
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', measure);
+    window.addEventListener('pagehide', saveOnExit);
     measure();
     return () => {
       disposed = true;
@@ -267,6 +304,7 @@ export function useJourneyPlayback() {
       observer.disconnect();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', measure);
+      window.removeEventListener('pagehide', saveOnExit);
       refresh.current = () => {};
       scheduleFrame.current = () => {};
       startFromGesture.current = () => {};
@@ -283,6 +321,25 @@ export function useJourneyPlayback() {
     }
     scheduleFrame.current();
   }, [enabled, mode, still]);
+
+  useEffect(() => {
+    if (!enabled || mode === 'paused' || mode === 'finished') return;
+    let frame = presentedFrame.current;
+    let lastProgress = performance.now();
+    const timer = window.setInterval(() => {
+      const video = player.current;
+      const displayed = presentedFrame.current;
+      const pending = displayed === null || mode === 'automatic' || video?.seeking;
+      if (!pending || frame !== displayed) {
+        frame = displayed;
+        lastProgress = performance.now();
+      } else if (performance.now() - lastProgress >= mediaTimeoutMs) {
+        video?.pause();
+        setFailed(true);
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [enabled, mode]);
 
   useEffect(() => {
     const control = (target: EventTarget | null) =>
@@ -331,7 +388,12 @@ export function useJourneyPlayback() {
       : mode === 'paused' ? 'paused' : mode === 'manual' ? 'manual-scrolling'
       : !videoReady ? 'loading' : buffering ? 'buffering' : 'auto-playing',
     autoplayBlocked,
-    setPosterReady, setFailed, replay,
+    setFailed, replay,
+    canRetry: failed && !reduced && !saveData,
+    retry: () => {
+      setFailed(false);
+      changeMode('automatic');
+    },
     syncMedia: () => scheduleFrame.current(),
     waitForMedia: () => { if (modeRef.current === 'automatic') updateBuffering(true); },
     mediaPlaying: () => {
