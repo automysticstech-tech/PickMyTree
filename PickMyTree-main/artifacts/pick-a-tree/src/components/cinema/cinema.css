@@ -49,7 +49,7 @@
   pointer-events: none;
 }
 
-.journey-stage > :is(img, video), .journey-shade {
+.journey-stage > :is(img, canvas), .journey-shade {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -57,10 +57,11 @@
   object-fit: cover;
 }
 
-.journey-stage > video { opacity: 0; }
-.journey-stage > video.journey-video-ready { opacity: 1; }
-.journey-stage[data-chapter="visit"] > :is(img, video) { object-position: 56% center; }
-.journey-stage[data-chapter="choose"] > :is(img, video) { object-position: 55% center; }
+.journey-stage > canvas { visibility: hidden; }
+.journey-decoder { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.journey-stage > canvas.journey-video-ready { visibility: visible; }
+.journey-stage[data-chapter="visit"] > :is(img, canvas) { object-position: 56% center; }
+.journey-stage[data-chapter="choose"] > :is(img, canvas) { object-position: 55% center; }
 
 .journey-shade {
   background: linear-gradient(90deg, #061a10c7, #061a104a 59%, #061a100a 88%),
@@ -243,7 +244,7 @@
   .journey-panel-growth:not([id]) { align-items: center; min-height: 72dvh; }
   .journey-align-right .journey-copy { justify-self: start; }
   .journey-stage[data-side] .journey-shade { background: linear-gradient(0deg, #061a10ea, #061a1070 65%, #061a102b 87%, #061a1099); }
-  .journey-stage[data-chapter="growth"] > :is(img, video) { object-fit: contain; background: #082a19; object-position: center 29%; }
+  .journey-stage[data-chapter="growth"] > :is(img, canvas) { object-fit: contain; background: #082a19; object-position: center 29%; }
   .journey-tools { right: .65rem; }
   .journey-menu { left: .65rem; }
   .journey-menu summary, .journey-skip { font-size: .68rem; padding-inline: .47rem; }

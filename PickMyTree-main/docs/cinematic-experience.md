@@ -4,7 +4,7 @@
 
 The application root is `PickMyTree-main/`. Its React and Vite frontend uses Wouter routes and a generated TanStack Query client. Express serves the existing catalogue, account, enquiry, and checkout APIs. PostgreSQL and Drizzle hold catalogue and customer records. Auth0 provides mobile OTP, and Razorpay handles payment.
 
-The homepage now uses a single sticky, full-viewport film followed by the existing footer. Scrolling maps to exact frame ranges in either direction. One video element keeps its decoded frame while the next seek completes. The opening poster is preloaded, and the video uses metadata preload and HTTP byte ranges. Desktop and mobile use separate encodes of the same edit. Reduced motion, data saving, a media error, or pausing motion switches the experience to matching stills.
+The homepage now uses a single sticky, full-viewport film followed by the existing footer. Scrolling maps to exact frame ranges in either direction. One decoder feeds a native-size canvas. The canvas retains the last displayed picture while the browser seeks the latest requested frame. Stale frames from a different chapter or the wrong scroll direction are discarded, and the typography follows the displayed chapter. The opening poster remains visible until a positive-time seek completes because Chromium can expose a black frame on its initial loadeddata event. The video uses metadata preload and HTTP byte ranges. A single rendition stays mounted across viewport changes. Reduced motion, data saving, a media error, or pausing motion switches the experience to matching stills.
 
 Tamil and English headings animate whole words and have an unfragmented screen-reader equivalent. A chapter rail, mobile chapter menu, and skip link preserve direct access. CTA destinations use the existing public catalogue, Tree Passport, portal, contact form, and visit enquiry. Optional WhatsApp enquiries use `VITE_PUBLIC_WHATSAPP_NUMBER` only when a public E.164 business number has been configured.
 
@@ -12,7 +12,7 @@ Public branding and illustrative images now draw from supplied footage. The publ
 
 ## Supplied footage and edit
 
-This edition was rebuilt from the five clips uploaded with the refinement brief. Each latest upload has the same SHA-256 as its previously supplied counterpart. There is no separate master in the latest upload. The originals remain in the attachments, and the sequence was assembled from those originals. The 640 × 360 selection source is conformed to the timeline canvas without claiming recovered detail. The master and both web derivatives are 24 fps with 1,364 frames and a duration of 56.833 seconds.
+This edition was rebuilt from the five clips uploaded with the refinement brief. Each latest upload has the same SHA-256 as its previously supplied counterpart. There is no separate master in the latest upload. The originals remain in the attachments, and the sequence was assembled from those originals. The 640 × 360 selection source is conformed to the timeline canvas without claiming recovered detail. The edit and web rendition are 24 fps with 1,364 frames and a duration of 56.833 seconds.
 
 | Visual | Supporting clip | Source time in seconds | Timeline time in seconds |
 | --- | --- | --- | --- |
@@ -33,7 +33,7 @@ This edition was rebuilt from the five clips uploaded with the refinement brief.
 
 End points are exclusive and displayed in rounded seconds. Frame offsets and bilingual copy are defined in `artifacts/pick-a-tree/src/components/cinema/timeline.ts`. The cut preserves the supplied transitions where they fit the story. The delivery footage shows a family receiving and sharing fruit. The footage illustrates the service, while delivery availability and seasonal quantities follow the selected plan.
 
-FFmpeg applies a modest luma, saturation, and warm highlight adjustment before encoding. The grader preserves luma during the highlight balance step. Frame comparisons include foliage, faces, and indoor delivery footage. The web encodes are H.264 BT.709, 960 × 540 and 640 × 360, with fast-start metadata and a maximum eight-frame keyframe interval. They are roughly 12.5 MB and 6.1 MB respectively. Frame seeking is silent. A separate continuous ambience track can be supplied if desired.
+FFmpeg raises lower luma values by up to three code values and preserves source chroma and highlight levels. The H.264 output retains the clips’ limited range, BT.709 primaries, sRGB transfer, and SMPTE 170M matrix. Frame comparisons include the sky, foliage, faces, and delivery footage. The web rendition is 1280 × 720 H.264 with fast-start metadata and a maximum eight-frame keyframe interval. It is 50.4 MB at a measured 7.09 Mbps average. Lossless temporary segments feed a single lossy CRF 16 encode with a 7 Mbps VBV ceiling and a 14 Mb buffer. This preserves the 1280 × 720 framing and 24 fps of the four native HD sources. Frame seeking is silent. A separate continuous ambience track can be supplied if desired.
 
 Regenerate from the application root with FFmpeg.
 
@@ -43,7 +43,7 @@ CINEMA_MASTER_PATH=/path/outside/repository/graded-master.mp4 \
     GROWTH_CARE.mp4 FAMILY_HARVEST.mp4 DELIVERY.mp4
 ```
 
-Omit `CINEMA_MASTER_PATH` to keep only the web encodes and extracted WebP stills. The production master remains outside Git.
+Omit `CINEMA_MASTER_PATH` to keep only the web encode and extracted WebP stills. The optional lossless graded edit is a separate working asset, outside Git. The five unchanged upload files are archived separately with their full SHA-256 checksums.
 
 ## Build and review
 
@@ -68,16 +68,7 @@ Use a locally served browser preview with the same-origin API proxy. The visit f
 
 ## Replaced media and cache behavior
 
-The media release is `ffd6b8ee63eed644`. Its revision is derived from the checksums of both films and every poster. The generated manifest drives the HTML preload, runtime media selector, reduced-motion posters, shared brand imagery, and social preview. The production build contains the two MP4s under `artifacts/pick-a-tree/dist/public/cinema/ffd6b8ee63eed644/`.
-
-| Retired URL | Current URL |
-| --- | --- |
-| `/cinema/journey-desktop.mp4` | `/cinema/ffd6b8ee63eed644/journey-desktop.mp4` |
-| `/cinema/journey-mobile.mp4` | `/cinema/ffd6b8ee63eed644/journey-mobile.mp4` |
-| `/cinema/opening.webp` and `/cinema/opening-mobile.webp` | The corresponding names under `/cinema/ffd6b8ee63eed644/` |
-| Every other flat `/cinema/*.webp` fallback and supporting still | The corresponding name under `/cinema/ffd6b8ee63eed644/` |
-
-An HTTP byte-range request at a nonzero offset returned 206. Browser requests verified the release path and the appropriate desktop or mobile encode. The local app has no service-worker registration. Public CDN behavior is outside the local preview.
+The media release is `d9f671f7a77b19ea`. Its revision is derived from the checksum of the film and every poster. The generated manifest drives the HTML preload, browser decoder, reduced-motion posters, shared brand imagery, and social preview. The production build serves one MP4 from `/cinema/d9f671f7a77b19ea/journey.mp4`. It removes the earlier `ffd6b8ee63eed644` desktop and mobile renditions from the build. A byte request at a nonzero offset returned HTTP 206 in Cloud. Hosting should revalidate the HTML, retain byte-range responses and cache the revision directory immutably.
 
 ### Source verification
 
@@ -91,8 +82,10 @@ SHA-256 values below are abbreviated for readability. The comparison used comple
 | Family visiting and harvesting | 15.040 s | 1280 × 720 | `a30450449bc7` |
 | Harvesting and delivering fresh | 15.040 s | 1280 × 720 | `37ab78e23f65` |
 
-## Validation
+## Quality and playback validation
 
-The workspace typecheck and production build passed. Seven Chromium scenarios passed against the production preview. They covered desktop and mobile media requests, cached reloads, frame seeking in both directions, the flowering cut, Tamil typography, chapter navigation, media failure and reduced-motion fallbacks, private-route entry, the visit enquiry contract, and the authenticated mobile drawer using a session fixture. Seventeen database-backed verification groups passed for scheme management, owner access, and customer service. All versioned media files returned successful responses from the preview.
+SSIM against the lossless, source-colour graded edit was 0.987855 for the new release and 0.952636 for the previous 540p encode scaled to the same size. The luminance-only grade preserved an aerial sky sample exactly in the lossless intermediate, removing visible highlight contours introduced by the earlier colour treatment.
 
-Three local Chromium lab runs per profile yielded median LCP of 0.36 seconds on desktop and 2.19 seconds on simulated mobile with 150 ms latency, 1.6 Mbps downstream and 4× CPU slowdown. Maximum observed CLS was 0 on desktop and 0.019 on mobile. Safari, Edge, live OTP, live payments, and production CDN behavior remain outside this verification.
+Representative native browser canvas copies were compared with the corresponding source frames for the aerial, flowering, orchard visit, and delivery shots. The original files and the graded edit are separate assets. The 640 × 360 selection clip remains limited by its source detail, and display scaling above the native resolution cannot add detail.
+
+The browser tests cover the first rendered orchard frame, incremental wheel movement, rapid reversals, pause/resume, mobile interaction, viewport changes across the former rendition breakpoint, and refreshes. Very slow connections can delay a requested scene. The canvas retains the last available frame during that delay, then displays the latest decoded target. Intermediate requests can be coalesced during rapid scrolling. Safari, physical phones, and production CDN behavior were outside the Cloud browser checks.

@@ -35,7 +35,8 @@ async function seekTo(page, cue, seconds, offset = 1) {
   }, offset);
   await page.waitForFunction(({ cue, seconds }) => {
     const video = document.querySelector('.journey video');
-    return video && !video.seeking && Math.abs(video.currentTime - seconds) < 0.23 &&
+    const surface = document.querySelector('canvas.journey-video-ready');
+    return video && !video.seeking && surface && Math.abs(Number(surface.dataset.frame) / 24 - seconds) < 0.23 &&
       document.querySelector(`[data-journey-cue="${cue}"]`).classList.contains('is-current');
   }, { cue, seconds });
 }
@@ -55,12 +56,16 @@ test('one persistent full-viewport film seeks forward and backward across chapte
     const heading = page.getByRole('heading', { level: 1 });
     assert.match(await heading.textContent(), /A tree of your own/);
     const video = page.locator('.journey video');
-    await page.waitForFunction(() => document.querySelector('.journey-video-ready')?.readyState >= 2);
+    await page.locator('canvas.journey-video-ready').waitFor();
     assert.equal(await video.count(), 1);
+    assert(await page.locator('canvas.journey-video-ready').evaluate((canvas) => {
+      const { data } = canvas.getContext('2d').getImageData(500, 250, 24, 24);
+      return data.some((channel, index) => index % 4 !== 3 && channel > 32);
+    }), 'the first presentation should contain visible orchard pixels');
     assert(await video.evaluate((node) => node.muted && !node.controls));
-    assert.equal(new URL(await video.evaluate((node) => node.currentSrc)).pathname, `${cinemaPath}journey-desktop.mp4`);
+    assert.equal(new URL(await video.evaluate((node) => node.currentSrc)).pathname, `${cinemaPath}journey.mp4`);
     assert(Math.abs(await video.evaluate((node) => node.duration) - 1364 / 24) < 0.05);
-    assert(mediaRequests.has(`${cinemaPath}journey-desktop.mp4`));
+    assert(mediaRequests.has(`${cinemaPath}journey.mp4`));
     assert(mediaRequests.has(`${cinemaPath}opening.webp`));
     assert([...mediaRequests].every((path) => path.startsWith(cinemaPath)));
     assert.deepEqual(await page.locator('.journey-stage').evaluate((stage) => [
@@ -88,18 +93,21 @@ test('one persistent full-viewport film seeks forward and backward across chapte
     await capture(page, 'desktop-finale.png');
     await seekTo(page, 5, 407 / 24);
     assert.equal(await video.getAttribute('data-test-persistent'), 'yes');
+    const surface = page.locator('canvas.journey-video-ready');
+    const held = await surface.getAttribute('data-frame');
     await page.getByRole('button', { name: 'Pause film motion' }).click();
-    assert.equal(await video.count(), 0);
+    assert.equal(await video.count(), 1);
+    assert.equal(await surface.getAttribute('data-frame'), held);
     await page.getByRole('button', { name: 'Resume film motion' }).click();
     await page.waitForFunction(() => Math.abs(document.querySelector('.journey video')?.currentTime - 407 / 24) < 0.23);
     await hasNoHorizontalOverflow(page);
   });
 });
 
-test('mobile uses its own source, chapter menu, and full Tamil word animations', async () => {
+test('mobile uses the native-size master derivative, chapter menu, and Tamil word animations', async () => {
   await withPage({ viewport: { width: 390, height: 844 }, isMobile: true, deviceScaleFactor: 1, hasTouch: true }, async (page) => {
     await page.goto(origin, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction((path) => document.querySelector('.journey video')?.currentSrc.endsWith(path), `${cinemaPath}journey-mobile.mp4`);
+    await page.waitForFunction((path) => document.querySelector('.journey video')?.currentSrc.endsWith(path), `${cinemaPath}journey.mp4`);
     await hasNoHorizontalOverflow(page);
     await page.getByLabel('Language', { exact: true }).selectOption('ta');
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -107,13 +115,17 @@ test('mobile uses its own source, chapter menu, and full Tamil word animations',
     assert.match(await heading.textContent(), /உங்களுக்கென ஒரு மரம்/);
     assert.equal(await heading.locator('.journey-word').first().textContent(), 'உங்களுக்கென');
     assert.equal(await page.locator('html').getAttribute('lang'), 'ta');
-    await page.waitForFunction(() => document.querySelector('.journey-video-ready')?.readyState >= 2);
+    await page.locator('canvas.journey-video-ready').waitFor();
     await capture(page, 'mobile-tamil.png');
     await page.locator('.journey-menu summary').click();
     await page.locator('.journey-menu a[href="#growth"]').click();
     assert.equal(await page.locator('.journey-menu').getAttribute('open'), null);
     await seekTo(page, 10, 569 / 24);
     await hasNoHorizontalOverflow(page);
+    await page.locator('.journey video').evaluate((video) => video.dataset.testPersistent = 'yes');
+    await page.setViewportSize({ width: 850, height: 670 });
+    await seekTo(page, 10, 569 / 24);
+    assert.equal(await page.locator('.journey video').getAttribute('data-test-persistent'), 'yes');
     await page.setViewportSize({ width: 320, height: 670 });
     await hasNoHorizontalOverflow(page);
   });
@@ -131,7 +143,7 @@ test('reduced motion and media failures retain the story and catalogue shortcut'
     assert.equal(await page.locator('#growth .journey-word').first().evaluate((node) => getComputedStyle(node).animationName), 'none');
   });
   await withPage({}, async (page) => {
-    await page.route('**/cinema/*/journey-*.mp4', (route) => route.abort());
+    await page.route('**/cinema/*/journey.mp4', (route) => route.abort());
     await page.goto(origin, { waitUntil: 'domcontentloaded' });
     await page.locator('.journey-static').waitFor();
     await page.getByRole('link', { name: /Skip film/ }).click();
@@ -194,11 +206,11 @@ test('returning visits resolve the current film and no service worker owns the p
       if (path.includes('/cinema/')) requested.add(path);
     });
     await page.goto(origin, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.querySelector('.journey-video-ready')?.readyState >= 2);
+    await page.locator('canvas.journey-video-ready').waitFor();
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.querySelector('.journey-video-ready')?.readyState >= 2);
+    await page.locator('canvas.journey-video-ready').waitFor();
     assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
-    assert(requested.has(`${cinemaPath}journey-desktop.mp4`));
+    assert(requested.has(`${cinemaPath}journey.mp4`));
     assert([...requested].every((path) => path.startsWith(cinemaPath)));
   });
 });
@@ -226,5 +238,44 @@ test('the authenticated mobile navigation opens, closes with Escape, and follows
     await drawer.waitFor({ state: 'hidden' });
     await page.getByRole('heading', { name: 'My Trees', exact: true }).waitFor();
     await capture(page, 'mobile-portal.png');
+  });
+});
+
+test('rapid reversals keep a visible frame and settle on the final scroll target', async () => {
+  await withPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 }, async (page) => {
+    await page.goto(origin, { waitUntil: 'domcontentloaded' });
+    await page.locator('canvas.journey-video-ready').waitFor();
+    const initialFrame = await page.locator('canvas.journey-video-ready').getAttribute('data-frame');
+    await page.mouse.move(960, 540);
+    await page.mouse.wheel(0, 400);
+    await page.waitForFunction(() => window.scrollY >= 395);
+    await page.waitForFunction((first) => Number(document.querySelector('canvas')?.dataset.frame) > first, Number(initialFrame));
+    const forwardFrame = await page.locator('canvas.journey-video-ready').getAttribute('data-frame');
+    await page.mouse.wheel(0, -250);
+    await page.waitForFunction((forward) => Number(document.querySelector('canvas')?.dataset.frame) < forward, Number(forwardFrame));
+    await seekTo(page, 10, 569 / 24);
+    const observed = await page.evaluate(async () => {
+      const canvas = document.querySelector('.journey canvas');
+      const video = document.querySelector('.journey video');
+      const duringSeeks = [];
+      const observe = () => {
+        duringSeeks.push({ frame: Number(canvas.dataset.frame), visible: getComputedStyle(canvas).visibility });
+      };
+      video.addEventListener('seeking', observe);
+      for (const cue of [22, 0, 18, 5, 20, 7, 15]) {
+        const panel = document.querySelector(`[data-journey-cue="${cue}"]`);
+        window.scrollTo({ top: window.scrollY + panel.getBoundingClientRect().top + 1, behavior: 'instant' });
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        observe();
+      }
+      video.removeEventListener('seeking', observe);
+      return { duringSeeks, width: canvas.width, height: canvas.height };
+    });
+    assert.deepEqual([observed.width, observed.height], [1280, 720]);
+    assert(observed.duringSeeks.every(({ frame, visible }) => Number.isFinite(frame) && visible === 'visible'));
+    await seekTo(page, 15, 788 / 24);
+    await capture(page, 'desktop-retina-orchard.png');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await seekTo(page, 5, 407 / 24);
   });
 });

@@ -150,11 +150,10 @@ export default function HomePage() {
         <img className="journey-poster" src={mediaUrl(film.poster, 'webp')} alt="" decoding="async"
           srcSet={film.poster === 'opening' ? `${mediaUrl('opening-mobile', 'webp')} 720w, ${mediaUrl('opening', 'webp')} 1280w` : undefined}
           sizes="100vw" fetchPriority="high" onLoad={() => film.setPosterReady(true)} onError={() => film.setPosterReady(true)} />
-        {film.enabled && <video src={film.source} ref={film.player} className={film.videoReady ? 'journey-video-ready' : ''}
+        <canvas ref={film.surface} className={film.videoReady ? 'journey-video-ready' : ''} aria-hidden="true" />
+        {film.enabled && <video src={film.source} ref={film.player} className="journey-decoder"
           muted playsInline preload="metadata" aria-hidden="true"
-          onLoadStart={() => film.setVideoReady(false)}
           onLoadedMetadata={film.seek}
-          onLoadedData={film.showDecodedFrame}
           onSeeked={film.showDecodedFrame}
           onError={() => film.setFailed(true)} />}
         <div className="journey-shade" />
