@@ -1,0 +1,1898 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 1.0.0
+  description: PICK A TREE versioned platform API. Commercial activation requires approved real inventory and connected providers.
+servers:
+  - url: /api
+paths:
+  /v1/certificates/verify:
+    post:
+      operationId: verifyPurchaseCertificate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CertificateCodeInput" }
+      responses:
+        "200":
+          description: Privacy-safe certificate and purchase status; never payment or contact details
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PurchaseVerification" }
+  /v1/public/gift-campaigns:
+    get:
+      operationId: getGiftCatalogue
+      responses:
+        "200":
+          description: Published gift schemes and current payment environment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GiftCatalogue" }
+  /v1/management/gift-campaigns:
+    get:
+      operationId: listGiftCampaigns
+      responses:
+        "200":
+          description: Staff gift campaigns including drafts
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/GiftCampaign" } }
+    post:
+      operationId: createGiftCampaign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GiftCampaignInput" }
+      responses:
+        "201":
+          description: Saved campaign
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GiftCampaign" }
+  /v1/management/gift-campaigns/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateGiftCampaign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GiftCampaignInput" }
+      responses:
+        "200":
+          description: Updated campaign; paid batches retain their saved terms
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GiftCampaign" }
+  /v1/gift-orders:
+    get:
+      operationId: listGiftOrders
+      responses:
+        "200":
+          description: Own bulk orders
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/GiftOrder" } }
+    post:
+      operationId: reserveGiftOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GiftOrderInput" }
+      responses:
+        "201":
+          description: Immutable priced batch with expiring inventory hold
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GiftOrder" }
+  /v1/gift-orders/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getGiftOrder
+      responses:
+        "200":
+          description: Own batch, captured-payment status and redemption counts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GiftOrder" }
+  /v1/gift-orders/{id}/payment:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: startGiftPayment
+      responses:
+        "200":
+          description: Server-created Razorpay checkout
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GiftPaymentSession" }
+  /v1/gift-orders/{id}/verify:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: verifyGiftPayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdoptionPaymentProof" }
+      responses:
+        "200":
+          description: Server-verified payment and durable issuance state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GiftOrder" }
+  /v1/gift-orders/{id}/certificates.pdf:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: from, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 500 } }
+      - { name: count, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 25 } }
+    get:
+      operationId: downloadGiftBatch
+      responses:
+        "200":
+          description: Print-ready certificates, one unique redeemable QR per page
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+  /v1/gifts/inspect:
+    post:
+      operationId: inspectGift
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CertificateCodeInput" }
+      responses:
+        "200":
+          description: Gift terms and safe status; no purchaser or claimant contact details
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GiftRedemption" }
+  /v1/gifts/redeem:
+    post:
+      operationId: redeemGift
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GiftClaimInput" }
+      responses:
+        "200":
+          description: Single-use claim saved to verified recipient account, without a new charge
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GiftClaim" }
+  /v1/me/gifts:
+    get:
+      operationId: listMyGifts
+      responses:
+        "200":
+          description: Own claimed harvest entitlements and shared-tree memberships
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/GiftClaim" } }
+  /v1/me/gifts/{id}/certificate.pdf:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: downloadClaimedGiftCertificate
+      responses:
+        "200":
+          description: Own personalised gift certificate with verification QR, not a reusable claim code
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+  /v1/management/adoption-readiness:
+    get:
+      operationId: getAdoptionReadiness
+      responses:
+        "200":
+          description: Actual verification, approval and gateway state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdoptionReadiness" }
+  /v1/management/adoption-approvals:
+    post:
+      operationId: recordAdoptionApproval
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdoptionApprovalInput" }
+      responses:
+        "200":
+          description: Recorded approval or revocation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdoptionReadiness" }
+  /v1/adoption-checkout/{treeId}:
+    parameters:
+      - { name: treeId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getAdoptionCheckout
+      responses:
+        "200":
+          description: Approved versioned offers and actual availability
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdoptionCheckout" }
+  /v1/adoption-orders:
+    post:
+      operationId: reserveAdoption
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdoptionReservationInput" }
+      responses:
+        "201":
+          description: Durable expiring reservation with accepted agreement
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdoptionOrder" }
+  /v1/adoption-orders/{orderId}:
+    parameters:
+      - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getAdoptionOrder
+      responses:
+        "200":
+          description: Own reservation, payment state and agreement
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdoptionOrder" }
+  /v1/adoption-orders/{orderId}/payment:
+    parameters:
+      - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: startAdoptionPayment
+      responses:
+        "200":
+          description: Server-created Razorpay order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdoptionPaymentSession" }
+  /v1/adoption-orders/{orderId}/verify:
+    parameters:
+      - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: verifyAdoptionPayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdoptionPaymentProof" }
+      responses:
+        "200":
+          description: Payment checked against provider and server order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdoptionOrder" }
+  /v1/payment-tests:
+    post:
+      operationId: createRazorpayTestOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdoptionReservationInput" }
+      responses:
+        "201":
+          description: Isolated non-live payment order, never an adoption or reservation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdoptionOrder" }
+  /v1/payment-tests/{orderId}:
+    parameters:
+      - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getRazorpayTestOrder
+      responses:
+        "200":
+          description: Own test-payment status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdoptionOrder" }
+  /v1/payment-tests/{orderId}/payment:
+    parameters:
+      - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: startRazorpayTestPayment
+      responses:
+        "200":
+          description: Test-key-only Razorpay checkout session
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdoptionPaymentSession" }
+  /v1/payment-tests/{orderId}/verify:
+    parameters:
+      - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: verifyRazorpayTestPayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdoptionPaymentProof" }
+      responses:
+        "200":
+          description: Server-verified test payment without adoption activation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdoptionOrder" }
+  /v1/adoption-orders/{orderId}/certificate:
+    parameters:
+      - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getAdoptionCertificate
+      responses:
+        "200":
+          description: Private certificate for a verified completed adoption
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdoptionCertificate" }
+  /v1/adoption-orders/{orderId}/certificate/preview.svg:
+    parameters:
+      - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getAdoptionCertificatePreview
+      responses:
+        "200":
+          description: Private print-quality certificate preview
+          content:
+            image/svg+xml:
+              schema: { type: string, format: binary }
+  /v1/adoption-orders/{orderId}/certificate.pdf:
+    parameters:
+      - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: downloadAdoptionCertificate
+      responses:
+        "200":
+          description: Downloadable A4 landscape certificate
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+  /v1/payment-tests/{orderId}/certificate:
+    parameters:
+      - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getRazorpayTestCertificate
+      responses:
+        "200":
+          description: Clearly marked non-live certificate after a verified test payment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdoptionCertificate" }
+  /v1/payment-tests/{orderId}/certificate/preview.svg:
+    parameters:
+      - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getRazorpayTestCertificatePreview
+      responses:
+        "200":
+          description: Private watermarked test certificate preview
+          content:
+            image/svg+xml:
+              schema: { type: string, format: binary }
+  /v1/payment-tests/{orderId}/certificate.pdf:
+    parameters:
+      - { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: downloadRazorpayTestCertificate
+      responses:
+        "200":
+          description: Watermarked test certificate PDF, not an adoption
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+  /v1/management/schemes:
+    get:
+      operationId: listManagedSchemes
+      responses:
+        "200":
+          description: Administrator-only scheme drafts and archived schemes
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ManagedScheme" } }
+        "401": { $ref: "#/components/responses/Failure" }
+        "403": { $ref: "#/components/responses/Failure" }
+    post:
+      operationId: createManagedScheme
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SchemeEditorInput" }
+      responses:
+        "201":
+          description: Saved scheme draft, never a published offer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ManagedScheme" }
+        "400": { $ref: "#/components/responses/Failure" }
+        "403": { $ref: "#/components/responses/Failure" }
+  /v1/management/schemes/{schemeId}:
+    parameters:
+      - { name: schemeId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getManagedScheme
+      responses:
+        "200":
+          description: Saved administrator scheme configuration
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ManagedScheme" }
+        "404": { $ref: "#/components/responses/Failure" }
+    patch:
+      operationId: updateManagedScheme
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SchemeEditorUpdate" }
+      responses:
+        "200":
+          description: New saved revision of the draft or archive status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ManagedScheme" }
+        "400": { $ref: "#/components/responses/Failure" }
+        "409": { $ref: "#/components/responses/Failure" }
+  /v1/management/schemes/{schemeId}/revisions:
+    parameters:
+      - { name: schemeId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listSchemeRevisions
+      responses:
+        "200":
+          description: Append-only snapshots recorded for each saved revision
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SchemeRevision" } }
+        "404": { $ref: "#/components/responses/Failure" }
+  /v1/management/farms:
+    get:
+      operationId: listManagedFarms
+      responses:
+        "200":
+          description: Farms visible to the signed-in manager
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ManagedFarmList" }
+        "403": { $ref: "#/components/responses/Failure" }
+    post:
+      operationId: createManagedFarm
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FarmEditorInput" }
+      responses:
+        "201":
+          description: Created farm
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ManagedFarm" }
+        "400": { $ref: "#/components/responses/Failure" }
+  /v1/management/farms/{farmId}:
+    parameters:
+      - { name: farmId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateManagedFarm
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FarmEditorUpdate" }
+      responses:
+        "200":
+          description: Saved farm
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ManagedFarm" }
+        "409": { $ref: "#/components/responses/Failure" }
+  /v1/management/farms/{farmId}/trees:
+    parameters:
+      - { name: farmId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listManagedTrees
+      responses:
+        "200":
+          description: Trees belonging to the selected farm
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ManagedTree" } }
+    post:
+      operationId: createManagedTree
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TreeEditorInput" }
+      responses:
+        "201":
+          description: Created tree
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ManagedTree" }
+  /v1/management/trees/{treeId}:
+    parameters:
+      - { name: treeId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateManagedTree
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TreeEditorUpdate" }
+      responses:
+        "200":
+          description: Saved tree
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ManagedTree" }
+        "409": { $ref: "#/components/responses/Failure" }
+  /v1/management/images/request-upload:
+    post:
+      operationId: requestFarmImageUpload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FarmImageUploadInput" }
+      responses:
+        "201":
+          description: Short-lived direct upload URL, not a completed image
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, uploadURL]
+                properties:
+                  id: { type: string, format: uuid }
+                  uploadURL: { type: string }
+        "503": { $ref: "#/components/responses/Failure" }
+  /v1/management/images/{imageId}/complete:
+    parameters:
+      - { name: imageId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: completeFarmImageUpload
+      responses:
+        "200":
+          description: Validated public catalogue image, ready to attach to a farm or tree
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogueImage" }
+        "400": { $ref: "#/components/responses/Failure" }
+  /v1/catalogue/images/{imageId}:
+    parameters:
+      - { name: imageId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: serveCatalogueImage
+      responses:
+        "200":
+          description: Validated catalogue photo
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        "404": { $ref: "#/components/responses/Failure" }
+  /v1/auth/config:
+    get:
+      operationId: getPhoneAuthConfig
+      responses:
+        "200":
+          description: Phone authentication availability without credentials
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PhoneAuthConfig" }
+  /auth/login:
+    get:
+      operationId: startPhoneSignIn
+      description: Top-level browser navigation to Auth0 passwordless SMS. This endpoint does not send an SMS itself.
+      responses:
+        "302":
+          description: Redirect to secure mobile verification
+        "503":
+          $ref: "#/components/responses/Failure"
+  /auth/callback:
+    get:
+      operationId: finishPhoneSignIn
+      description: SDK-owned OIDC callback validates authorization code, PKCE, state, nonce, issuer and signed identity. Never call directly from application forms.
+      responses:
+        "302":
+          description: Redirect to customer portal after verification
+        "303":
+          description: Redirect to sign-in with a safe error code
+  /auth/logout:
+    post:
+      operationId: endPhoneSession
+      description: Same-origin browser form clears the application session and starts provider sign-out.
+      responses:
+        "302":
+          description: Redirect through provider logout to the public homepage
+        "403":
+          $ref: "#/components/responses/Failure"
+  /healthz:
+    get:
+      operationId: healthCheck
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthStatus" }
+  /v1/public/trees:
+    get:
+      operationId: listPublicTrees
+      parameters:
+        - { in: query, name: search, schema: { type: string } }
+        - { in: query, name: species, schema: { type: string } }
+      responses:
+        "200":
+          description: Approved inventory only
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Tree" } }
+  /v1/public/plans:
+    get:
+      operationId: listPublicPlans
+      responses:
+        "200":
+          description: Published harvest plans and their compatible public trees; not permission to purchase
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PublishedPlan" } }
+  /v1/public/trees/{id}:
+    get:
+      operationId: getPublicTree
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Public tree with eligible schemes
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TreeDetail" }
+        "404":
+          $ref: "#/components/responses/Failure"
+  /v1/public/farms:
+    get:
+      operationId: listPublicFarms
+      responses:
+        "200":
+          description: Approved farm profiles without private coordinates
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Farm" } }
+  /v1/public/articles:
+    get:
+      operationId: listArticles
+      responses:
+        "200":
+          description: Published educational content
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Article" } }
+  /v1/public/enquiries:
+    post:
+      operationId: submitEnquiry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EnquiryInput" }
+      responses:
+        "201":
+          description: Enquiry recorded; does not imply message delivery or an adoption
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Confirmation" }
+        "400":
+          $ref: "#/components/responses/Failure"
+  /v1/me:
+    get:
+      operationId: getMe
+      responses:
+        "200":
+          description: Current application user and scoped role assignments
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CurrentUser" }
+        "401":
+          $ref: "#/components/responses/Failure"
+  /v1/me/profile:
+    patch:
+      operationId: updateProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProfileInput" }
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CurrentUser" }
+  /v1/me/dashboard:
+    get:
+      operationId: getCustomerDashboard
+      responses:
+        "200":
+          description: Customer-owned records and next steps
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dashboard" }
+  /v1/me/adoptions/{id}/passport:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getPrivatePassport
+      responses:
+        "200":
+          description: Own activated adoption, current non-sensitive tree identity and reviewed history
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PrivatePassport" }
+  /v1/operations/report:
+    get:
+      operationId: getOperationsReport
+      parameters:
+        - { in: query, name: mode, schema: { type: string, enum: [test, live], default: live } }
+        - { in: query, name: from, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+        - { in: query, name: to, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+      responses:
+        "200":
+          description: Authorized operational metrics calculated from persisted records
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperationsReport" }
+    post:
+      operationId: exportOperationsReport
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OperationsExportInput" }
+      responses:
+        "200":
+          description: Audited CSV of the same authorized aggregate metrics, with no customer contact data
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperationsExport" }
+  /v1/workspace/modules:
+    get:
+      operationId: listWorkspaceModules
+      responses:
+        "200":
+          description: Server-authorized modules and fields
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Module" } }
+  /v1/workspace/summary:
+    get:
+      operationId: getWorkspaceSummary
+      responses:
+        "200":
+          description: Scoped counts and recent activity
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkspaceSummary" }
+  /v1/workspace/{module}/records:
+    parameters:
+      - { in: path, name: module, required: true, schema: { type: string } }
+    get:
+      operationId: listRecords
+      parameters:
+        - { in: query, name: search, schema: { type: string } }
+        - { in: query, name: status, schema: { type: string } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+      responses:
+        "200":
+          description: Scoped paginated records
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecordPage" }
+    post:
+      operationId: createRecord
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RecordInput" }
+      responses:
+        "201":
+          description: Validated record created in initial state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlatformRecord" }
+        "400":
+          $ref: "#/components/responses/Failure"
+        "403":
+          $ref: "#/components/responses/Failure"
+  /v1/workspace/{module}/records/{id}:
+    parameters:
+      - { in: path, name: module, required: true, schema: { type: string } }
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateRecord
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RecordUpdate" }
+      responses:
+        "200":
+          description: Updated draft or reasoned state transition
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlatformRecord" }
+        "409":
+          $ref: "#/components/responses/Failure"
+  /v1/support/cases:
+    get:
+      operationId: listSupportCases
+      parameters:
+        - { in: query, name: view, schema: { type: string, enum: [mine, queue], default: mine } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: status, schema: { type: string } }
+        - { in: query, name: search, schema: { type: string, maxLength: 200 } }
+      responses:
+        "200":
+          description: Own customer cases or globally authorized support queue
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupportCasePage" }
+    post:
+      operationId: createSupportCase
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SupportCaseInput" }
+      responses:
+        "201":
+          description: Case with response and resolution targets
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupportCaseDetail" }
+  /v1/support/cases/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getSupportCase
+      responses:
+        "200":
+          description: Authorized thread, excluding internal notes for customers
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupportCaseDetail" }
+    patch:
+      operationId: updateSupportCase
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SupportCaseAction" }
+      responses:
+        "200":
+          description: Audited case change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupportCaseDetail" }
+  /v1/support/cases/{id}/messages:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: addSupportMessage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SupportMessageInput" }
+      responses:
+        "201":
+          description: Persisted message; retries with the same request ID are idempotent
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupportCaseDetail" }
+  /v1/me/notifications:
+    get:
+      operationId: listNotifications
+      parameters:
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+      responses:
+        "200":
+          description: Private localized in-app inbox
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPage" }
+  /v1/me/notifications/read:
+    post:
+      operationId: readNotifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationSelection" }
+      responses:
+        "200":
+          description: Selected own notifications marked as read
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Confirmation" }
+  /v1/administration/users:
+    get:
+      operationId: listAccessUsers
+      parameters:
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: search, schema: { type: string, maxLength: 120 } }
+      responses:
+        "200":
+          description: Global administrators only; no credentials or verified phone numbers
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessUserPage" }
+  /v1/administration/grants:
+    post:
+      operationId: changeAccessGrant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccessGrantAction" }
+      responses:
+        "200":
+          description: Super administrator MFA-protected, audited permission change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Confirmation" }
+  /v1/administration/audit:
+    get:
+      operationId: listAccessAudit
+      parameters:
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+      responses:
+        "200":
+          description: Permission-change audit without private financial or support content
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessAuditPage" }
+  /v1/readiness:
+    get:
+      operationId: getReadiness
+      responses:
+        "200":
+          description: Honest public service availability and commercial gates
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Readiness" }
+components:
+  responses:
+    Failure:
+      description: Request could not be completed
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    PrivatePassport:
+      type: object
+      required: [adoption, tree, farmName, district, verified, inspectionDate, inspectionValidUntil, observations, timeline]
+      properties:
+        adoption: { $ref: "#/components/schemas/AdoptionOrder" }
+        tree: { $ref: "#/components/schemas/PassportTree" }
+        farmName: { type: string }
+        district: { type: string }
+        verified: { type: boolean }
+        inspectionDate: { type: ["string", "null"] }
+        inspectionValidUntil: { type: ["string", "null"] }
+        observations: { type: array, items: { $ref: "#/components/schemas/PassportObservation" } }
+        timeline: { type: array, items: { $ref: "#/components/schemas/PassportEvent" } }
+    PassportTree:
+      type: object
+      required: [id, treeCode, name, species, variety, zone, age, condition, status, images]
+      properties:
+        id: { type: string }
+        treeCode: { type: string }
+        name: { type: string }
+        species: { type: string }
+        variety: { type: string }
+        zone: { type: string }
+        age: { type: string }
+        condition: { type: string }
+        status: { type: string }
+        images: { type: array, items: { $ref: "#/components/schemas/CatalogueImage" } }
+    PassportObservation:
+      type: object
+      required: [id, title, category, description, capturedAt, uploadedAt]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        category: { type: string }
+        description: { type: string }
+        capturedAt: { type: string }
+        uploadedAt: { type: string }
+    PassportEvent:
+      type: object
+      required: [id, title, date, description]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        date: { type: string }
+        description: { type: string }
+    OperationsMetric:
+      type: object
+      required: [key, group, label, value, unit, definition]
+      properties:
+        key: { type: string }
+        group: { type: string }
+        label: { type: string }
+        value: { type: ["number", "null"] }
+        unit: { type: string, enum: [count, paise, percent, hours] }
+        definition: { type: string }
+    OperationsReport:
+      type: object
+      required: [generatedAt, mode, metrics, limitations]
+      properties:
+        generatedAt: { type: string }
+        mode: { type: string, enum: [test, live] }
+        metrics: { type: array, items: { $ref: "#/components/schemas/OperationsMetric" } }
+        limitations: { type: array, items: { type: string } }
+    OperationsExportInput:
+      type: object
+      required: [mode, reason]
+      properties:
+        mode: { type: string, enum: [test, live] }
+        from: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        to: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        reason: { type: string, minLength: 5, maxLength: 2000 }
+    OperationsExport:
+      type: object
+      required: [filename, csv]
+      properties:
+        filename: { type: string }
+        csv: { type: string }
+    SupportCaseInput:
+      type: object
+      required: [title, category, severity, description, requestId]
+      properties:
+        title: { type: string, minLength: 2, maxLength: 200 }
+        category: { type: string, enum: [adoption, payment, tree identity, update, harvest, delivery, nutrition, gifting, farm visit, privacy, complaint] }
+        severity: { type: string, enum: [normal, high, urgent] }
+        description: { type: string, minLength: 10, maxLength: 10000 }
+        requestId: { type: string, format: uuid }
+    SupportCaseAction:
+      type: object
+      required: [version, reason]
+      properties:
+        version: { type: integer, minimum: 1 }
+        reason: { type: string, minLength: 5, maxLength: 2000 }
+        status: { type: string, enum: [open, in-progress, escalated, resolved, reopened, closed] }
+        ownerId: { type: ["string", "null"], format: uuid }
+        resolution: { type: string, minLength: 10, maxLength: 10000 }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        feedback: { type: string, maxLength: 2000 }
+    SupportMessageInput:
+      type: object
+      required: [body, audience, requestId]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 10000 }
+        audience: { type: string, enum: [customer, internal] }
+        requestId: { type: string, format: uuid }
+    SupportMessage:
+      type: object
+      required: [id, authorName, audience, body, createdAt]
+      properties:
+        id: { type: string }
+        authorName: { type: string }
+        audience: { type: string, enum: [customer, internal] }
+        body: { type: string }
+        createdAt: { type: string }
+    SupportCaseDetail:
+      type: object
+      required: [record, messages, staff, responseDueAt, resolutionDueAt, overdue, firstResponseAt, resolvedAt, ownerId, ownerName, rating, feedback]
+      properties:
+        record: { $ref: "#/components/schemas/PlatformRecord" }
+        messages: { type: array, items: { $ref: "#/components/schemas/SupportMessage" } }
+        staff: { type: boolean }
+        responseDueAt: { type: string }
+        resolutionDueAt: { type: string }
+        firstResponseAt: { type: ["string", "null"] }
+        resolvedAt: { type: ["string", "null"] }
+        ownerId: { type: ["string", "null"] }
+        ownerName: { type: ["string", "null"] }
+        rating: { type: ["integer", "null"] }
+        feedback: { type: ["string", "null"] }
+        overdue: { type: boolean }
+    SupportCasePage:
+      type: object
+      required: [items, total, page, pageSize, staff]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/SupportCaseDetail" } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+        staff: { type: boolean }
+    Notification:
+      type: object
+      required: [id, title, body, href, createdAt, readAt]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        body: { type: string }
+        href: { type: string }
+        createdAt: { type: string }
+        readAt: { type: ["string", "null"] }
+    NotificationPage:
+      type: object
+      required: [items, total, unread, page, pageSize]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Notification" } }
+        total: { type: integer }
+        unread: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+    NotificationSelection:
+      type: object
+      required: [ids]
+      properties:
+        ids: { type: array, minItems: 1, maxItems: 100, items: { type: string, format: uuid } }
+    AccessUser:
+      type: object
+      required: [id, displayName, grants]
+      properties:
+        id: { type: string }
+        displayName: { type: string }
+        grants: { type: array, items: { $ref: "#/components/schemas/AccessGrant" } }
+    AccessGrant:
+      type: object
+      required: [id, role, scope]
+      properties:
+        id: { type: string }
+        role: { type: string }
+        scope: { type: string }
+    AccessUserPage:
+      type: object
+      required: [items, total, page, pageSize, canManage]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AccessUser" } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+        canManage: { type: boolean }
+    AccessGrantAction:
+      type: object
+      required: [userId, role, scope, action, reason]
+      properties:
+        userId: { type: string, format: uuid }
+        role: { type: string, enum: [super-administrator, administrator, farm-manager, farm-worker, agronomist, harvest-operator, support, finance, content-manager] }
+        scope: { type: string, minLength: 1, maxLength: 36 }
+        action: { type: string, enum: [grant, revoke] }
+        reason: { type: string, minLength: 10, maxLength: 2000 }
+    AccessAudit:
+      type: object
+      required: [id, action, reason, createdAt, targetId, role, scope]
+      properties:
+        id: { type: string }
+        action: { type: string }
+        reason: { type: string }
+        createdAt: { type: string }
+        targetId: { type: ["string", "null"] }
+        role: { type: string }
+        scope: { type: string }
+    AccessAuditPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AccessAudit" } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+    CatalogueImage:
+      type: object
+      required: [id, url, name, isIllustrative]
+      properties:
+        id: { type: string, format: uuid }
+        url: { type: string }
+        name: { type: string }
+        isIllustrative: { type: boolean }
+    FarmEditorInput:
+      type: object
+      required: [name, district, description, location, areaAcres, status, imageIds]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 180 }
+        district: { type: string, minLength: 2, maxLength: 120 }
+        description: { type: string, minLength: 5, maxLength: 5000 }
+        location: { type: string, maxLength: 300 }
+        areaAcres: { type: number, minimum: 0, maximum: 100000 }
+        status: { type: string, enum: [draft, listed, archived] }
+        imageIds: { type: array, maxItems: 12, items: { type: string, format: uuid } }
+    FarmEditorUpdate:
+      allOf:
+        - { $ref: "#/components/schemas/FarmEditorInput" }
+        - type: object
+          required: [version]
+          properties:
+            version: { type: integer, minimum: 1 }
+    ManagedFarm:
+      allOf:
+        - { $ref: "#/components/schemas/FarmEditorInput" }
+        - type: object
+          required: [id, version, isSample, images, treeCount]
+          properties:
+            id: { type: string, format: uuid }
+            version: { type: integer }
+            isSample: { type: boolean }
+            images: { type: array, items: { $ref: "#/components/schemas/CatalogueImage" } }
+            treeCount: { type: integer }
+    ManagedFarmList:
+      type: object
+      required: [items, storageAvailable]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ManagedFarm" } }
+        storageAvailable: { type: boolean }
+    TreeEditorInput:
+      type: object
+      required: [name, species, variety, zone, age, description, condition, status, imageIds]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 180 }
+        species: { type: string, enum: [Mango, Guava, Coconut] }
+        variety: { type: string, minLength: 2, maxLength: 120 }
+        zone: { type: string, maxLength: 120 }
+        age: { type: string, maxLength: 100 }
+        description: { type: string, minLength: 5, maxLength: 5000 }
+        condition: { type: string, maxLength: 500 }
+        status: { type: string, enum: [draft, listed, temporarily-unavailable, archived] }
+        imageIds: { type: array, maxItems: 12, items: { type: string, format: uuid } }
+    TreeEditorUpdate:
+      allOf:
+        - { $ref: "#/components/schemas/TreeEditorInput" }
+        - type: object
+          required: [version]
+          properties:
+            version: { type: integer, minimum: 1 }
+    ManagedTree:
+      allOf:
+        - { $ref: "#/components/schemas/TreeEditorInput" }
+        - type: object
+          required: [id, farmId, treeCode, version, isSample, images]
+          properties:
+            id: { type: string, format: uuid }
+            farmId: { type: string, format: uuid }
+            treeCode: { type: string }
+            version: { type: integer }
+            isSample: { type: boolean }
+            images: { type: array, items: { $ref: "#/components/schemas/CatalogueImage" } }
+    FarmImageUploadInput:
+      type: object
+      required: [name, contentType, size]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        contentType: { type: string, enum: [image/jpeg, image/png, image/webp] }
+        size: { type: integer, minimum: 1, maximum: 10485760 }
+    PhoneAuthConfig:
+      type: object
+      required: [configured, loginPath, logoutPath]
+      properties:
+        configured: { type: boolean }
+        loginPath: { type: string }
+        logoutPath: { type: string }
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        requestId: { type: string }
+    Confirmation:
+      type: object
+      required: [id, message]
+      properties:
+        id: { type: string }
+        message: { type: string }
+    Farm:
+      type: object
+      required: [id, name, district, description]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        district: { type: string }
+        description: { type: string }
+        image: { type: string }
+        practices: { type: array, items: { type: string } }
+        isSample: { type: boolean }
+        images: { type: array, items: { $ref: "#/components/schemas/CatalogueImage" } }
+        areaAcres: { type: number }
+        treeCount: { type: integer }
+        location: { type: string }
+    Tree:
+      type: object
+      required: [id, treeCode, name, species, variety, farmName, zone, status, description]
+      properties:
+        id: { type: string }
+        treeCode: { type: string }
+        name: { type: string }
+        species: { type: string }
+        variety: { type: string }
+        farmName: { type: string }
+        zone: { type: string }
+        status: { type: string }
+        description: { type: string }
+        image: { type: string }
+        age: { type: string }
+        inspectedAt: { type: string }
+        productiveAssessment: { type: string }
+        isSample: { type: boolean }
+        images: { type: array, items: { $ref: "#/components/schemas/CatalogueImage" } }
+        farmId: { type: string }
+        adoptionEligible: { type: boolean }
+    PaymentAvailability:
+      type: object
+      required: [configured, mode, acceptingPayments, webhookConfigured]
+      properties:
+        configured: { type: boolean }
+        mode: { type: string, enum: [test, live, unconfigured] }
+        acceptingPayments: { type: boolean }
+        webhookConfigured: { type: boolean }
+    ApprovalReadinessItem:
+      type: object
+      required: [id, kind, name, version, approved, blockers]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [farms, trees, schemes] }
+        name: { type: string }
+        version: { type: integer }
+        approved: { type: boolean }
+        blockers: { type: array, items: { type: string } }
+    AdoptionReadiness:
+      type: object
+      required: [recentMfa, payment, items]
+      properties:
+        recentMfa: { type: boolean }
+        payment: { $ref: "#/components/schemas/PaymentAvailability" }
+        items: { type: array, items: { $ref: "#/components/schemas/ApprovalReadinessItem" } }
+    AdoptionApprovalInput:
+      type: object
+      required: [recordId, version, decision, reason, attested]
+      properties:
+        recordId: { type: string, format: uuid }
+        version: { type: integer, minimum: 1 }
+        decision: { type: string, enum: [approve, revoke] }
+        reason: { type: string, minLength: 20, maxLength: 4000 }
+        attested: { type: boolean }
+        evidenceReference: { type: string, maxLength: 500 }
+        validUntil: { type: ["string", "null"], pattern: '^\d{4}-\d{2}-\d{2}$' }
+        inspectedOn: { type: ["string", "null"], pattern: '^\d{4}-\d{2}-\d{2}$' }
+        qualification: { type: string, maxLength: 500 }
+        ownerOverrideReason: { type: string, maxLength: 2000 }
+    AdoptionOffer:
+      type: object
+      required: [id, schemeId, name, version, feePaise, taxBps, deliveryFeePaise, durationMonths, benefit, fulfilmentMethods, deliveryRegions, fulfilmentPolicy, risks, shortfallPolicy, cancellationPolicy, terms, agreementVersion, inclusions, exclusions]
+      properties:
+        id: { type: string, format: uuid }
+        schemeId: { type: string, format: uuid }
+        name: { type: string }
+        version: { type: integer }
+        feePaise: { type: integer }
+        taxBps: { type: integer }
+        deliveryFeePaise: { type: integer }
+        durationMonths: { type: integer }
+        benefit: { type: string }
+        fulfilmentMethods: { type: array, items: { type: string } }
+        deliveryRegions: { type: string }
+        fulfilmentPolicy: { type: string }
+        risks: { type: string }
+        shortfallPolicy: { type: string }
+        cancellationPolicy: { type: string }
+        terms: { type: string }
+        agreementVersion: { type: string }
+        inclusions: { type: string }
+        exclusions: { type: string }
+    AdoptionCheckout:
+      type: object
+      required: [tree, offers, payment, blockers]
+      properties:
+        tree: { $ref: "#/components/schemas/Tree" }
+        offers: { type: array, items: { $ref: "#/components/schemas/AdoptionOffer" } }
+        testOffers:
+          description: Non-contractual checkout choices exposed only with Razorpay Test Mode keys
+          type: array
+          items: { $ref: "#/components/schemas/AdoptionOffer" }
+        payment: { $ref: "#/components/schemas/PaymentAvailability" }
+        blockers: { type: array, items: { type: string } }
+    AdoptionReservationInput:
+      type: object
+      required: [treeId, offerId, idempotencyKey, fulfilment, name, acceptedTerms]
+      properties:
+        treeId: { type: string, format: uuid }
+        offerId: { type: string, format: uuid }
+        offerVersion: { type: integer, minimum: 1 }
+        idempotencyKey: { type: string, format: uuid }
+        fulfilment: { type: string, enum: [pickup, delivery, sale-settlement] }
+        name: { type: string, minLength: 2, maxLength: 120 }
+        deliveryAddress: { type: string, maxLength: 2000 }
+        acceptedTerms: { type: boolean }
+    AdoptionOrder:
+      type: object
+      required: [id, treeId, treeName, treeCode, schemeName, schemeVersion, status, feePaise, taxPaise, deliveryFeePaise, totalPaise, fulfilment, expiresAt, createdAt, agreement, message, paymentMode]
+      properties:
+        id: { type: string, format: uuid }
+        treeId: { type: string, format: uuid }
+        treeName: { type: string }
+        treeCode: { type: string }
+        schemeName: { type: string }
+        schemeVersion: { type: integer }
+        status: { type: string, enum: [reserved, creating-payment, payment-pending, active, expired, payment-review] }
+        feePaise: { type: integer }
+        taxPaise: { type: integer }
+        deliveryFeePaise: { type: integer }
+        totalPaise: { type: integer }
+        fulfilment: { type: string }
+        expiresAt: { type: string }
+        createdAt: { type: string }
+        activatedAt: { type: ["string", "null"] }
+        endsAt: { type: ["string", "null"] }
+        paymentId: { type: ["string", "null"] }
+        paymentMode: { type: string, enum: [test, live] }
+        testOnly: { type: boolean }
+        agreement: { $ref: "#/components/schemas/AdoptionOffer" }
+        message: { type: string }
+    AdoptionCertificate:
+      type: object
+      required: [id, orderId, testOnly, adopterName, treeName, treeCode, schemeName, harvestBenefit, durationMonths, issuedAt, startsAt, endsAt]
+      properties:
+        verificationUrl: { type: string }
+        certificateKind: { type: string, enum: [adoption, yield-gift, shared-tree-gift] }
+        giftTitle: { type: string }
+        giftMessage: { type: string }
+        redeemUntil: { type: ["string", "null"], format: date-time }
+        id: { type: string }
+        orderId: { type: string, format: uuid }
+        testOnly: { type: boolean }
+        adopterName: { type: string }
+        treeName: { type: string }
+        treeCode: { type: string }
+        farmName: { type: ["string", "null"] }
+        species: { type: ["string", "null"] }
+        variety: { type: ["string", "null"] }
+        schemeName: { type: string }
+        harvestBenefit: { type: string }
+        durationMonths: { type: integer, minimum: 1 }
+        issuedAt: { type: string, format: date-time }
+        startsAt: { type: ["string", "null"], format: date-time }
+        endsAt: { type: ["string", "null"], format: date-time }
+    CertificateCodeInput:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: { type: string, minLength: 20, maxLength: 250 }
+    PurchaseVerification:
+      type: object
+      required: [status, testOnly, certificateId, kind, schemeName, benefit, treeCode, issuedAt, message]
+      properties:
+        status: { type: string, enum: [verified, test, unavailable] }
+        testOnly: { type: boolean }
+        certificateId: { type: ["string", "null"] }
+        kind: { type: string, enum: [adoption, yield-gift, shared-tree-gift] }
+        schemeName: { type: ["string", "null"] }
+        benefit: { type: ["string", "null"] }
+        treeCode: { type: ["string", "null"] }
+        issuedAt: { type: ["string", "null"], format: date-time }
+        message: { type: string }
+    GiftCampaignInput:
+      type: object
+      required: [schemeId, title, occasion, message, allocationMode, groupTreeId, minQuantity, maxQuantity, redemptionDays, published]
+      properties:
+        schemeId: { type: string, format: uuid }
+        title: { type: string, minLength: 2, maxLength: 100 }
+        occasion: { type: string, minLength: 2, maxLength: 60 }
+        message: { type: string, maxLength: 300 }
+        allocationMode: { type: string, enum: [yield-pool, shared-tree] }
+        groupTreeId: { type: ["string", "null"], format: uuid }
+        minQuantity: { type: integer, minimum: 1, maximum: 500 }
+        maxQuantity: { type: integer, minimum: 1, maximum: 500 }
+        redemptionDays: { type: integer, minimum: 1, maximum: 730 }
+        published: { type: boolean }
+        version: { type: integer, minimum: 1 }
+    GiftCampaign:
+      allOf:
+        - { $ref: "#/components/schemas/GiftCampaignInput" }
+        - type: object
+          required: [id, version, schemeName, benefit, unitFeePaise, unitTaxPaise, durationMonths, availableQuantity, agreement, unavailableMessage]
+          properties:
+            id: { type: string, format: uuid }
+            version: { type: integer, minimum: 1 }
+            schemeName: { type: string }
+            benefit: { type: string }
+            unitFeePaise: { type: integer }
+            unitTaxPaise: { type: integer }
+            durationMonths: { type: integer }
+            availableQuantity: { type: integer }
+            agreement: { anyOf: [{ $ref: "#/components/schemas/AdoptionOffer" }, { type: "null" }] }
+            unavailableMessage: { type: ["string", "null"] }
+    GiftCatalogue:
+      type: object
+      required: [campaigns, testOnly, paymentAvailable, printingReady]
+      properties:
+        campaigns: { type: array, items: { $ref: "#/components/schemas/GiftCampaign" } }
+        testOnly: { type: boolean }
+        paymentAvailable: { type: boolean }
+        printingReady: { type: boolean }
+    GiftOrderInput:
+      type: object
+      additionalProperties: false
+      required: [campaignId, campaignVersion, schemeVersion, quantity, name, occasion, message, acceptedTerms, idempotencyKey]
+      properties:
+        campaignId: { type: string, format: uuid }
+        campaignVersion: { type: integer, minimum: 1 }
+        schemeVersion: { type: integer, minimum: 1 }
+        quantity: { type: integer, minimum: 1, maximum: 500 }
+        name: { type: string, minLength: 2, maxLength: 100 }
+        occasion: { type: string, minLength: 2, maxLength: 60 }
+        message: { type: string, maxLength: 300 }
+        acceptedTerms: { type: boolean }
+        idempotencyKey: { type: string, format: uuid }
+    GiftCertificateStatus:
+      type: object
+      required: [id, number, sequence, status, claimedAt]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        sequence: { type: integer }
+        status: { type: string, enum: [awaiting-payment, unclaimed, claimed, expired, unavailable] }
+        claimedAt: { type: ["string", "null"], format: date-time }
+    GiftOrder:
+      type: object
+      required: [id, title, occasion, message, allocationMode, groupTreeCode, schemeName, benefit, quantity, unitFeePaise, unitTaxPaise, totalPaise, testOnly, status, expiresAt, paidAt, endsAt, redeemUntil, createdAt, agreement, certificates]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        occasion: { type: string }
+        message: { type: string }
+        allocationMode: { type: string, enum: [yield-pool, shared-tree] }
+        groupTreeCode: { type: ["string", "null"] }
+        schemeName: { type: string }
+        benefit: { type: string }
+        quantity: { type: integer }
+        unitFeePaise: { type: integer }
+        unitTaxPaise: { type: integer }
+        totalPaise: { type: integer }
+        testOnly: { type: boolean }
+        status: { type: string, enum: [reserved, creating-payment, payment-pending, active, expired, payment-review, revoked] }
+        expiresAt: { type: string, format: date-time }
+        paidAt: { type: ["string", "null"], format: date-time }
+        endsAt: { type: ["string", "null"], format: date-time }
+        redeemUntil: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        agreement: { $ref: "#/components/schemas/AdoptionOffer" }
+        certificates: { type: array, items: { $ref: "#/components/schemas/GiftCertificateStatus" } }
+    GiftPaymentSession:
+      type: object
+      required: [keyId, providerOrderId, amount, currency, name, contact, order]
+      properties:
+        keyId: { type: string }
+        providerOrderId: { type: string }
+        amount: { type: integer }
+        currency: { type: string, enum: [INR] }
+        name: { type: string }
+        contact: { type: string }
+        order: { $ref: "#/components/schemas/GiftOrder" }
+    GiftRedemption:
+      type: object
+      required: [id, number, title, occasion, message, allocationMode, groupTreeCode, benefit, testOnly, status, redeemUntil, endsAt, agreement]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        title: { type: string }
+        occasion: { type: string }
+        message: { type: string }
+        allocationMode: { type: string, enum: [yield-pool, shared-tree] }
+        groupTreeCode: { type: ["string", "null"] }
+        benefit: { type: string }
+        testOnly: { type: boolean }
+        status: { type: string, enum: [awaiting-payment, unclaimed, claimed, expired, unavailable] }
+        redeemUntil: { type: ["string", "null"], format: date-time }
+        endsAt: { type: ["string", "null"], format: date-time }
+        agreement: { $ref: "#/components/schemas/AdoptionOffer" }
+    GiftClaimInput:
+      type: object
+      additionalProperties: false
+      required: [code, name, fulfilment, acceptedTerms]
+      properties:
+        code: { type: string, minLength: 20, maxLength: 250 }
+        name: { type: string, minLength: 2, maxLength: 100 }
+        fulfilment: { type: string, enum: [pickup, delivery, sale-settlement] }
+        deliveryAddress: { type: string, maxLength: 1000 }
+        acceptedTerms: { type: boolean }
+    GiftClaim:
+      allOf:
+        - { $ref: "#/components/schemas/GiftRedemption" }
+        - type: object
+          required: [recipientName, fulfilment, deliveryAddress, claimedAt]
+          properties:
+            recipientName: { type: string }
+            fulfilment: { type: string }
+            deliveryAddress: { type: string }
+            claimedAt: { type: string, format: date-time }
+    AdoptionPaymentSession:
+      type: object
+      required: [keyId, providerOrderId, amount, currency, name, contact, order]
+      properties:
+        keyId: { type: string }
+        providerOrderId: { type: string }
+        amount: { type: integer }
+        currency: { type: string, enum: [INR] }
+        name: { type: string }
+        contact: { type: string }
+        order: { $ref: "#/components/schemas/AdoptionOrder" }
+    AdoptionPaymentProof:
+      type: object
+      required: [paymentId, providerOrderId, signature]
+      properties:
+        paymentId: { type: string, minLength: 5, maxLength: 100, pattern: '^pay_[A-Za-z0-9]+$' }
+        providerOrderId: { type: string, minLength: 5, maxLength: 100, pattern: '^order_[A-Za-z0-9]+$' }
+        signature: { type: string, minLength: 64, maxLength: 64, pattern: '^[a-fA-F0-9]+$' }
+    SchemeConfiguration:
+      type: object
+      additionalProperties: false
+      required: [description, species, variety, farmId, treeIds, durationMonths, feePaise, taxBps, allocationType, quantity, unit, sharePercent, maxAdopters, enrollmentStart, enrollmentEnd, season, roundingRule, qualityGrades, lossRules, fulfilmentMethods, deliveryFeePaise, deliveryRegions, fulfilmentPolicy, inclusions, exclusions, risks, shortfallPolicy, cancellationPolicy, renewalPolicy, agreementVersion, terms, legalReviewReference]
+      properties:
+        description: { type: string, maxLength: 4000 }
+        species: { type: string, enum: [Mango, Guava, Coconut] }
+        variety: { type: string, maxLength: 120 }
+        farmId: { type: ["string", "null"], format: uuid }
+        treeIds: { type: array, maxItems: 500, uniqueItems: true, items: { type: string, format: uuid } }
+        durationMonths: { type: integer, minimum: 1, maximum: 120 }
+        feePaise: { type: integer, minimum: 0, maximum: 1000000000 }
+        taxBps: { type: integer, minimum: 0, maximum: 10000 }
+        allocationType: { type: string, enum: [fixed-quantity, harvest-share, exclusive-harvest, sale-proceeds] }
+        quantity: { type: ["number", "null"], exclusiveMinimum: 0, maximum: 1000000 }
+        unit: { type: string, enum: [kg, count] }
+        sharePercent: { type: number, exclusiveMinimum: 0, maximum: 100 }
+        maxAdopters: { type: integer, minimum: 1, maximum: 100000 }
+        enrollmentStart: { type: ["string", "null"], pattern: '^\d{4}-\d{2}-\d{2}$' }
+        enrollmentEnd: { type: ["string", "null"], pattern: '^\d{4}-\d{2}-\d{2}$' }
+        season: { type: string, maxLength: 120 }
+        roundingRule: { type: string, enum: [down, nearest, up] }
+        qualityGrades: { type: string, maxLength: 2000 }
+        lossRules: { type: string, maxLength: 4000 }
+        fulfilmentMethods: { type: array, minItems: 1, uniqueItems: true, items: { type: string, enum: [pickup, delivery, sale-settlement] } }
+        deliveryFeePaise: { type: integer, minimum: 0, maximum: 1000000000 }
+        deliveryRegions: { type: string, maxLength: 2000 }
+        fulfilmentPolicy: { type: string, maxLength: 4000 }
+        inclusions: { type: string, maxLength: 4000 }
+        exclusions: { type: string, maxLength: 4000 }
+        risks: { type: string, maxLength: 4000 }
+        shortfallPolicy: { type: string, maxLength: 4000 }
+        cancellationPolicy: { type: string, maxLength: 4000 }
+        renewalPolicy: { type: string, maxLength: 4000 }
+        agreementVersion: { type: string, maxLength: 120 }
+        terms: { type: string, maxLength: 20000 }
+        legalReviewReference: { type: string, maxLength: 500 }
+    SchemeEditorInput:
+      type: object
+      required: [name, configuration]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 200 }
+        configuration: { $ref: "#/components/schemas/SchemeConfiguration" }
+    SchemeEditorUpdate:
+      allOf:
+        - { $ref: "#/components/schemas/SchemeEditorInput" }
+        - type: object
+          required: [version, reason, status]
+          properties:
+            version: { type: integer, minimum: 1 }
+            reason: { type: string, minLength: 3, maxLength: 2000 }
+            status: { type: string, enum: [draft, published, archived] }
+    ManagedScheme:
+      allOf:
+        - { $ref: "#/components/schemas/SchemeEditorInput" }
+        - type: object
+          required: [id, version, status, createdAt, updatedAt]
+          properties:
+            id: { type: string, format: uuid }
+            version: { type: integer, minimum: 1 }
+            status: { type: string, enum: [draft, published, approved, archived] }
+            createdAt: { type: string }
+            updatedAt: { type: string }
+    SchemeRevision:
+      allOf:
+        - { $ref: "#/components/schemas/SchemeEditorInput" }
+        - type: object
+          required: [version, status, recordedAt, reason]
+          properties:
+            version: { type: integer, minimum: 1 }
+            status: { type: string, enum: [draft, published, approved, archived] }
+            recordedAt: { type: string }
+            reason: { type: string }
+    Scheme:
+      type: object
+      required: [id, name, version, feePaise, durationMonths, entitlement, disclosures]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        version: { type: integer }
+        feePaise: { type: integer }
+        durationMonths: { type: integer }
+        entitlement: { type: string }
+        disclosures: { type: string }
+    PublicPlanTree:
+      type: object
+      required: [id, name, treeCode, species, variety, farmName]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        treeCode: { type: string }
+        species: { type: string }
+        variety: { type: string }
+        farmName: { type: string }
+    PublishedPlan:
+      allOf:
+        - $ref: "#/components/schemas/Scheme"
+        - type: object
+          required: [description, species, allocationType, taxBps, fulfilmentMethods, deliveryFeePaise, deliveryRegions, fulfilmentPolicy, inclusions, exclusions, risks, shortfallPolicy, cancellationPolicy, trees]
+          properties:
+            description: { type: string }
+            species: { type: string }
+            allocationType: { type: string, enum: [fixed-quantity, harvest-share, exclusive-harvest, sale-proceeds] }
+            taxBps: { type: integer }
+            fulfilmentMethods: { type: array, items: { type: string, enum: [pickup, delivery, sale-settlement] } }
+            deliveryFeePaise: { type: integer }
+            deliveryRegions: { type: string }
+            fulfilmentPolicy: { type: string }
+            inclusions: { type: string }
+            exclusions: { type: string }
+            risks: { type: string }
+            shortfallPolicy: { type: string }
+            cancellationPolicy: { type: string }
+            trees: { type: array, items: { $ref: "#/components/schemas/PublicPlanTree" } }
+    TreeDetail:
+      type: object
+      required: [tree, schemes]
+      properties:
+        tree: { $ref: "#/components/schemas/Tree" }
+        schemes: { type: array, items: { $ref: "#/components/schemas/Scheme" } }
+    Article:
+      type: object
+      required: [id, title, category, excerpt, body]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        category: { type: string }
+        excerpt: { type: string }
+        body: { type: string }
+        image: { type: string }
+        readingMinutes: { type: integer }
+    EnquiryInput:
+      type: object
+      required: [kind, name, email, message, consent]
+      properties:
+        kind: { type: string, enum: [adoption, wedding, personal, corporate, contact, visit] }
+        name: { type: string, minLength: 2, maxLength: 120 }
+        email: { type: string, format: email, maxLength: 254 }
+        phone: { type: string, maxLength: 30 }
+        message: { type: string, minLength: 5, maxLength: 5000 }
+        quantity: { type: integer, minimum: 1, maximum: 100000 }
+        budgetPaise: { type: integer, minimum: 0 }
+        eventDate: { type: string }
+        location: { type: string, maxLength: 500 }
+        language: { type: string, enum: [en, ta] }
+        consent: { type: boolean }
+    CurrentUser:
+      type: object
+      required: [id, displayName, roles, profile]
+      properties:
+        id: { type: string }
+        displayName: { type: string }
+        roles: { type: array, items: { type: string } }
+        profile: { $ref: "#/components/schemas/ProfileInput" }
+    ProfileInput:
+      type: object
+      properties:
+        displayName: { type: string, maxLength: 120 }
+        phone: { type: string, maxLength: 30 }
+        address: { type: string, maxLength: 1000 }
+        language: { type: string, enum: [en, ta] }
+        emailNotifications: { type: boolean }
+        smsNotifications: { type: boolean }
+        whatsappNotifications: { type: boolean }
+    Dashboard:
+      type: object
+      required: [adoptions, harvests, orders, notifications, tickets]
+      properties:
+        adoptions: { type: array, items: { $ref: "#/components/schemas/PlatformRecord" } }
+        harvests: { type: array, items: { $ref: "#/components/schemas/PlatformRecord" } }
+        orders: { type: array, items: { $ref: "#/components/schemas/PlatformRecord" } }
+        notifications: { type: array, items: { $ref: "#/components/schemas/PlatformRecord" } }
+        tickets: { type: array, items: { $ref: "#/components/schemas/PlatformRecord" } }
+    Field:
+      type: object
+      required: [key, label, type, required]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        type: { type: string }
+        required: { type: boolean }
+        options: { type: array, items: { type: string } }
+        help: { type: string }
+    Module:
+      type: object
+      required: [key, title, description, canCreate, fields, statuses]
+      properties:
+        key: { type: string }
+        title: { type: string }
+        description: { type: string }
+        canCreate: { type: boolean }
+        fields: { type: array, items: { $ref: "#/components/schemas/Field" } }
+        statuses: { type: array, items: { type: string } }
+    PlatformRecord:
+      type: object
+      required: [id, title, status, version, createdAt, data]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        status: { type: string }
+        version: { type: integer }
+        createdAt: { type: string }
+        farmId: { type: ["string", "null"] }
+        treeId: { type: ["string", "null"] }
+        customerId: { type: ["string", "null"] }
+        data: { type: object, additionalProperties: true }
+        allowedTransitions: { type: array, items: { type: string } }
+    RecordPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/PlatformRecord" } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+    RecordInput:
+      type: object
+      required: [title, data]
+      properties:
+        title: { type: string, minLength: 2, maxLength: 200 }
+        farmId: { type: ["string", "null"], format: uuid }
+        treeId: { type: ["string", "null"], format: uuid }
+        data: { type: object, additionalProperties: true }
+    RecordUpdate:
+      type: object
+      required: [version, reason]
+      properties:
+        version: { type: integer, minimum: 1 }
+        reason: { type: string, minLength: 5, maxLength: 2000 }
+        status: { type: string }
+        title: { type: string, minLength: 2, maxLength: 200 }
+        data: { type: object, additionalProperties: true }
+    Count:
+      type: object
+      required: [label, value]
+      properties:
+        label: { type: string }
+        value: { type: integer }
+    WorkspaceSummary:
+      type: object
+      required: [counts, recent]
+      properties:
+        counts: { type: array, items: { $ref: "#/components/schemas/Count" } }
+        recent: { type: array, items: { $ref: "#/components/schemas/PlatformRecord" } }
+    Readiness:
+      type: object
+      required: [adoptionsOpen, message, gates]
+      properties:
+        adoptionsOpen: { type: boolean }
+        message: { type: string }
+        gates: { type: array, items: { type: string } }
