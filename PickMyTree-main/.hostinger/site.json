@@ -1,0 +1,8 @@
+{
+  "domain": "pickmytree.automystics.tech",
+  "type": "static",
+  "platform": "vps-cloudpanel",
+  "virtual_machine_id": 1609330,
+  "ipv4": "76.13.4.214",
+  "username": "automystics-pickmytree"
+}
