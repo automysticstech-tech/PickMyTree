@@ -1,3 +1,6 @@
+import express from "express";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { reconcilePendingPayments } from "./lib/platform/adoption-orders";
@@ -15,6 +18,20 @@ const port = Number(rawPort);
 
 if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
+}
+
+const webRoot = fileURLToPath(new URL("../../pick-a-tree/dist/public/", import.meta.url));
+const webIndex = fileURLToPath(new URL("../../pick-a-tree/dist/public/index.html", import.meta.url));
+
+if (existsSync(webIndex)) {
+  app.use(express.static(webRoot, { index: false }));
+  app.get("/{*path}", (req, res, next) => {
+    if (req.path.startsWith("/assets/") || req.path.startsWith("/cinema/") || !req.accepts("html")) {
+      next();
+      return;
+    }
+    res.sendFile(webIndex, { headers: { "Cache-Control": "no-cache" } });
+  });
 }
 
 app.listen(port, (err) => {
