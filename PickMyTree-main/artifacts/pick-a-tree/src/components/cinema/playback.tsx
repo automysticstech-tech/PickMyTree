@@ -6,10 +6,12 @@ import { cues, filmFrames, framesPerSecond } from './timeline';
 // at timestamp zero before drawImage can copy a valid picture.
 const firstSeekFrame = 1;
 const mediaTimeoutMs = 10_000;
+const resumeDelayMs = 7_000;
+const scrollSettleMs = 180;
 const reloadPositionKey = 'pmt-journey-position';
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
 
-type JourneyMode = 'automatic' | 'manual' | 'paused' | 'finished';
+type JourneyMode = 'automatic' | 'manual' | 'paused' | 'temporary' | 'finished';
 let autoIntroduced = false;
 
 function nextFrame(index: number) {
@@ -25,6 +27,16 @@ function cueAtFrame(frame: number) {
   return Math.max(0, cues.findLastIndex((cue) => cue.frame <= frame));
 }
 
+function prepareDecoder(video: HTMLVideoElement) {
+  video.muted = true;
+  video.defaultMuted = true;
+  video.playsInline = true;
+  video.setAttribute('muted', '');
+  video.setAttribute('playsinline', '');
+  video.setAttribute('webkit-playsinline', 'true');
+  video.setAttribute('x5-playsinline', 'true');
+}
+
 export function useJourneyPlayback() {
   const track = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLVideoElement>(null);
@@ -35,6 +47,10 @@ export function useJourneyPlayback() {
   const playbackStarted = useRef(false);
   const autoStartFrame = useRef<number | null>(null);
   const waiting = useRef(false);
+  const resumeTimer = useRef<number | null>(null);
+  const scrollSettleTimer = useRef<number | null>(null);
+  const gestureActive = useRef(false);
+  const workflowLock = useRef(false);
   const [buffering, setBuffering] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [active, setActive] = useState(0);
@@ -64,10 +80,38 @@ export function useJourneyPlayback() {
   const saveData = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
   const enabled = !reduced && !saveData && !failed;
   const still = reduced || saveData || failed;
+
   function updateBuffering(value: boolean) {
     if (waiting.current === value) return;
     waiting.current = value;
     setBuffering(value);
+  }
+
+  function clearResumeTimer() {
+    if (resumeTimer.current !== null) {
+      window.clearTimeout(resumeTimer.current);
+      resumeTimer.current = null;
+    }
+  }
+
+  function clearScrollSettle() {
+    if (scrollSettleTimer.current !== null) {
+      window.clearTimeout(scrollSettleTimer.current);
+      scrollSettleTimer.current = null;
+    }
+  }
+
+  function armResumeTimer() {
+    clearResumeTimer();
+    if (modeRef.current !== 'temporary') return;
+    if (document.hidden || waiting.current || workflowLock.current || gestureActive.current || still) return;
+    resumeTimer.current = window.setTimeout(() => {
+      resumeTimer.current = null;
+      if (modeRef.current !== 'temporary' || document.hidden || workflowLock.current || still) return;
+      autoStartFrame.current = presentedFrame.current ?? autoStartFrame.current ?? firstSeekFrame;
+      changeMode('automatic');
+      startFromGesture.current();
+    }, resumeDelayMs);
   }
 
   function changeMode(next: JourneyMode) {
@@ -76,10 +120,15 @@ export function useJourneyPlayback() {
     playbackStarted.current = false;
     player.current?.pause();
     updateBuffering(false);
+    clearResumeTimer();
+    clearScrollSettle();
     if (next === 'automatic') {
       setAutoplayBlocked(false);
-      autoStartFrame.current ??= presentedFrame.current;
-    } else {
+      autoStartFrame.current ??= presentedFrame.current ?? firstSeekFrame;
+    } else if (next === 'temporary' || next === 'paused') {
+      autoStartFrame.current = presentedFrame.current ?? autoStartFrame.current;
+      track.current?.style.setProperty('--cue-opacity', '1');
+    } else if (next !== 'manual') {
       autoStartFrame.current = null;
     }
     setMode(next);
@@ -170,6 +219,7 @@ export function useJourneyPlayback() {
     };
 
     const start = (video: HTMLVideoElement, frame: number) => {
+      prepareDecoder(video);
       if (!seekTo(video, frame)) return;
       paint(video, frame);
       autoStartFrame.current = null;
@@ -205,7 +255,8 @@ export function useJourneyPlayback() {
 
       if (modeRef.current === 'automatic' && video) {
         if (position > limit + 1 || position < -1) {
-          changeMode('manual');
+          changeMode('temporary');
+          armResumeTimer();
         } else {
           if (!playbackStarted.current) start(video, autoStartFrame.current ?? scrollFrame);
           if (playbackStarted.current && !waiting.current) {
@@ -232,7 +283,9 @@ export function useJourneyPlayback() {
           }
         }
       }
-      if (modeRef.current === 'manual' && video && seekTo(video, scrollFrame)) paint(video, scrollFrame);
+      if ((modeRef.current === 'manual' || modeRef.current === 'temporary') && video && seekTo(video, scrollFrame)) {
+        paint(video, scrollFrame);
+      }
       if (!video) {
         element.parentElement?.style.setProperty('--journey-progress', String(scrollFrame / (filmFrames - 1)));
         showCue(index);
@@ -243,7 +296,7 @@ export function useJourneyPlayback() {
       element.style.setProperty('--cue-travel', `${travel}px`);
       const fade = Math.min(0.32, 0.9 / cues[visible].seconds);
       const exit = Math.min(1, (1 - fractionAt(visible)) / fade);
-      if (modeRef.current !== 'paused') {
+      if (modeRef.current !== 'paused' && modeRef.current !== 'temporary') {
         element.style.setProperty('--cue-opacity', String(
           modeRef.current === 'automatic' && visible < cues.length - 1 ? exit : 1,
         ));
@@ -268,9 +321,23 @@ export function useJourneyPlayback() {
       lastPosition = null;
       rememberPosition();
     };
+    const noteUserScroll = () => {
+      if (modeRef.current !== 'temporary') return;
+      clearResumeTimer();
+      clearScrollSettle();
+      scrollSettleTimer.current = window.setTimeout(() => {
+        scrollSettleTimer.current = null;
+        armResumeTimer();
+      }, scrollSettleMs);
+    };
     const onScroll = () => {
       rememberPosition();
-      if (modeRef.current === 'automatic' && Math.abs(window.scrollY - programmedY) > 1) changeMode('manual');
+      if (modeRef.current === 'automatic' && Math.abs(window.scrollY - programmedY) > 1) {
+        changeMode('temporary');
+        noteUserScroll();
+      } else if (modeRef.current === 'temporary' && Math.abs(window.scrollY - programmedY) > 1) {
+        noteUserScroll();
+      }
       schedule();
     };
     refresh.current = () => {
@@ -298,6 +365,8 @@ export function useJourneyPlayback() {
     measure();
     return () => {
       disposed = true;
+      clearResumeTimer();
+      clearScrollSettle();
       observedVideo?.pause();
       if (frameCallback !== null) observedVideo?.cancelVideoFrameCallback(frameCallback);
       if (raf !== null) cancelAnimationFrame(raf);
@@ -314,7 +383,7 @@ export function useJourneyPlayback() {
   useEffect(() => {
     if (mode === 'automatic' && !still) autoIntroduced = true;
     if (still) {
-      if (modeRef.current === 'automatic') changeMode('manual');
+      if (modeRef.current === 'automatic' || modeRef.current === 'temporary') changeMode('manual');
       presentedFrame.current = null;
       setVideoReady(false);
       showCue(requestedCue.current);
@@ -323,7 +392,13 @@ export function useJourneyPlayback() {
   }, [enabled, mode, still]);
 
   useEffect(() => {
-    if (!enabled || mode === 'paused' || mode === 'finished') return;
+    const video = player.current;
+    if (!video || !enabled) return;
+    prepareDecoder(video);
+  }, [enabled, replayCount]);
+
+  useEffect(() => {
+    if (!enabled || mode === 'paused' || mode === 'finished' || mode === 'temporary') return;
     let frame = presentedFrame.current;
     let lastProgress = performance.now();
     const timer = window.setInterval(() => {
@@ -342,32 +417,141 @@ export function useJourneyPlayback() {
   }, [enabled, mode]);
 
   useEffect(() => {
+    if (!enabled) return;
     const control = (target: EventTarget | null) =>
       target instanceof Element && target.closest('[data-journey-playback]');
+    const field = (target: EventTarget | null) => target instanceof Element &&
+      target.closest('input, textarea, select, [contenteditable="true"]');
     const inWorkflow = (target: EventTarget | null) => target instanceof Element &&
-      target.closest('form, [role="menu"], [role="dialog"], details[open], #site-mobile-menu');
-    const manual = (event: Event) => { if (!inWorkflow(event.target)) changeMode('manual'); };
-    const pause = (event: Event) => {
-      if (modeRef.current !== 'finished' && !control(event.target)) changeMode('paused');
+      target.closest('form, [role="menu"], [role="dialog"], [aria-modal="true"], details[open], #site-mobile-menu, .site-header');
+    const softInterrupt = () => {
+      if (modeRef.current === 'finished' || modeRef.current === 'paused' || modeRef.current === 'manual') return;
+      if (modeRef.current === 'automatic') changeMode('temporary');
+      else clearResumeTimer();
+    };
+    const beginGesture = (event: Event) => {
+      if (control(event.target)) return;
+      if (inWorkflow(event.target) || field(event.target)) {
+        workflowLock.current = true;
+        softInterrupt();
+        clearResumeTimer();
+        return;
+      }
+      softInterrupt();
+      if (modeRef.current === 'temporary') {
+        gestureActive.current = true;
+        clearResumeTimer();
+        clearScrollSettle();
+      }
+    };
+    const endGesture = () => {
+      if (!gestureActive.current) return;
+      gestureActive.current = false;
+      if (modeRef.current === 'temporary') armResumeTimer();
+    };
+    // click often follows pointerup. Treating it as beginGesture left gestureActive
+    // stuck with no matching end event, so the 7s resume timer never armed again.
+    const onClick = (event: Event) => {
+      if (control(event.target)) return;
+      if (inWorkflow(event.target) || field(event.target)) {
+        workflowLock.current = true;
+        softInterrupt();
+        clearResumeTimer();
+        return;
+      }
+      softInterrupt();
+      if (modeRef.current === 'temporary' && !gestureActive.current) {
+        clearResumeTimer();
+        clearScrollSettle();
+        armResumeTimer();
+      }
+    };
+    const wheel = (event: Event) => {
+      if (control(event.target)) return;
+      if (inWorkflow(event.target) || field(event.target)) {
+        workflowLock.current = true;
+        softInterrupt();
+        clearResumeTimer();
+        return;
+      }
+      softInterrupt();
+      if (modeRef.current === 'temporary') {
+        clearResumeTimer();
+        clearScrollSettle();
+        scrollSettleTimer.current = window.setTimeout(() => {
+          scrollSettleTimer.current = null;
+          armResumeTimer();
+        }, scrollSettleMs);
+      }
     };
     const keyboard = (event: KeyboardEvent) => {
       if (control(event.target) && (event.key === 'Enter' || event.key === ' ')) return;
+      const typing = field(event.target) || inWorkflow(event.target);
+      if (typing) {
+        workflowLock.current = true;
+        softInterrupt();
+        clearResumeTimer();
+        return;
+      }
       if (!event.defaultPrevented && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key) &&
-        !(event.target instanceof Element && event.target.closest('a, button, input, select, textarea, summary, [contenteditable]')) &&
-        !inWorkflow(event.target)) changeMode('manual');
-      else pause(event);
+        !(event.target instanceof Element && event.target.closest('a, button, input, select, textarea, summary, [contenteditable]'))) {
+        softInterrupt();
+        if (modeRef.current === 'temporary') {
+          clearResumeTimer();
+          clearScrollSettle();
+          scrollSettleTimer.current = window.setTimeout(() => {
+            scrollSettleTimer.current = null;
+            armResumeTimer();
+          }, scrollSettleMs);
+        }
+      } else {
+        beginGesture(event);
+      }
     };
-    const visibility = () => { if (document.hidden && modeRef.current === 'automatic') changeMode('paused'); };
+    const visibility = () => {
+      if (document.hidden) {
+        clearResumeTimer();
+        if (modeRef.current === 'automatic') changeMode('temporary');
+        return;
+      }
+      if (modeRef.current === 'temporary') armResumeTimer();
+    };
+    const focusIn = (event: FocusEvent) => {
+      if (!field(event.target) && !inWorkflow(event.target)) return;
+      workflowLock.current = true;
+      softInterrupt();
+      clearResumeTimer();
+    };
+    const focusOut = () => {
+      window.setTimeout(() => {
+        const active = document.activeElement;
+        if (field(active) || inWorkflow(active)) return;
+        workflowLock.current = false;
+        if (modeRef.current === 'temporary' && !gestureActive.current) armResumeTimer();
+      }, 0);
+    };
     const listeners = new AbortController();
     const options = { capture: true, passive: true, signal: listeners.signal };
-    window.addEventListener('wheel', manual, options);
-    window.addEventListener('touchstart', pause, options);
-    window.addEventListener('touchmove', manual, options);
-    window.addEventListener('pointerdown', pause, options);
-    window.addEventListener('click', pause, options);
+    window.addEventListener('wheel', wheel, options);
+    window.addEventListener('touchstart', beginGesture, options);
+    window.addEventListener('touchmove', beginGesture, options);
+    window.addEventListener('touchend', endGesture, options);
+    window.addEventListener('touchcancel', endGesture, options);
+    window.addEventListener('pointerdown', beginGesture, options);
+    window.addEventListener('pointerup', endGesture, options);
+    window.addEventListener('pointercancel', endGesture, options);
+    window.addEventListener('click', onClick, options);
     window.addEventListener('keydown', keyboard, options);
     document.addEventListener('visibilitychange', visibility, { signal: listeners.signal });
-    return () => listeners.abort();
+    document.addEventListener('focusin', focusIn, { signal: listeners.signal });
+    document.addEventListener('focusout', focusOut, { signal: listeners.signal });
+    return () => {
+      listeners.abort();
+      clearResumeTimer();
+      clearScrollSettle();
+      gestureActive.current = false;
+      workflowLock.current = false;
+    };
   }, [enabled]);
 
   const activePoster = cues[active].poster;
@@ -385,7 +569,8 @@ export function useJourneyPlayback() {
     canAnimate: !reduced && !saveData && !failed,
     staticMode: still,
     phase: still ? 'manual-scrolling' : mode === 'finished' ? 'completed'
-      : mode === 'paused' ? 'paused' : mode === 'manual' ? 'manual-scrolling'
+      : mode === 'paused' ? 'user-paused' : mode === 'temporary' ? 'temporarily-paused'
+      : mode === 'manual' ? 'manual-scrolling'
       : !videoReady ? 'loading' : buffering ? 'buffering' : 'auto-playing',
     autoplayBlocked,
     setFailed, replay,
@@ -395,14 +580,18 @@ export function useJourneyPlayback() {
       changeMode('automatic');
     },
     syncMedia: () => scheduleFrame.current(),
-    waitForMedia: () => { if (modeRef.current === 'automatic') updateBuffering(true); },
+    waitForMedia: () => {
+      if (modeRef.current === 'automatic') updateBuffering(true);
+      if (modeRef.current === 'temporary') clearResumeTimer();
+    },
     mediaPlaying: () => {
       updateBuffering(false);
       scheduleFrame.current();
+      if (modeRef.current === 'temporary') armResumeTimer();
     },
     explore: () => changeMode('manual'),
     togglePause: () => {
-      if (modeRef.current === 'automatic') changeMode('paused');
+      if (modeRef.current === 'automatic' || modeRef.current === 'temporary') changeMode('paused');
       else {
         changeMode('automatic');
         startFromGesture.current();

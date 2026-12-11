@@ -157,9 +157,12 @@ export default function HomePage() {
           sizes="100vw" fetchPriority="high" />
         <canvas ref={film.surface} className={film.videoReady ? 'journey-video-ready' : ''} aria-hidden="true" />
         {film.enabled && <video src={film.source} ref={film.player} className="journey-decoder"
-          muted playsInline preload={film.mode === 'automatic' ? 'auto' : 'metadata'} aria-hidden="true"
+          muted defaultMuted playsInline preload={film.mode === 'automatic' ? 'auto' : 'metadata'}
+          disablePictureInPicture
+          aria-hidden="true"
           onLoadedMetadata={film.syncMedia}
           onLoadedData={film.syncMedia}
+          onCanPlay={film.syncMedia}
           onSeeked={film.syncMedia}
           onWaiting={film.waitForMedia}
           onPlaying={film.mediaPlaying}
@@ -177,12 +180,18 @@ export default function HomePage() {
             aria-label={t('Video unavailable. Retry film', 'திரைப்படம் கிடைக்கவில்லை. மீண்டும் முயலுங்கள்.')}>
             <RotateCcw size={16} aria-hidden="true" /> {t('Retry film', 'மீண்டும் முயலுங்கள்')}
           </button>}
-          {film.canAnimate && (film.mode === 'finished'
+          {film.canAnimate && film.autoplayBlocked && film.mode !== 'finished' && (
+            <button type="button" data-journey-playback className="journey-start" onClick={film.togglePause}
+              aria-label={t('Start cinematic journey', 'திரைப்படப் பயணத்தைத் தொடங்குங்கள்')}>
+              <Play size={16} aria-hidden="true" />
+              <span>{t('Start cinematic journey', 'திரைப்படப் பயணத்தைத் தொடங்குங்கள்')}</span>
+            </button>
+          )}
+          {film.canAnimate && !film.autoplayBlocked && (film.mode === 'finished'
             ? <button type="button" data-journey-playback onClick={film.replay} aria-label={t('Replay cinematic journey', 'திரைப்படப் பயணத்தை மீண்டும் தொடங்குங்கள்')}>
               <RotateCcw size={16} aria-hidden="true" />
             </button>
-            : <button type="button" data-journey-playback
-              title={film.autoplayBlocked ? t('Press to start the film', 'திரைப்படத்தைத் தொடங்க அழுத்தவும்') : undefined} onClick={film.togglePause}
+            : <button type="button" data-journey-playback onClick={film.togglePause}
               aria-label={film.mode === 'automatic' ? t('Pause cinematic journey', 'திரைப்படப் பயணத்தை இடைநிறுத்துங்கள்') : t('Resume cinematic journey', 'திரைப்படப் பயணத்தைத் தொடருங்கள்')}>
               {film.mode === 'automatic' ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
             </button>)}
