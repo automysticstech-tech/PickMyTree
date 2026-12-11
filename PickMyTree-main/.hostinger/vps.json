@@ -1,0 +1,9 @@
+{
+  "virtual_machine_id": 1609330,
+  "ipv4": "76.13.4.214",
+  "domain": "pickmytree.automystics.tech",
+  "deploy": "ssh",
+  "service": "cloudpanel-static",
+  "site_user": "automystics-pickmytree",
+  "document_root": "/home/automystics-pickmytree/htdocs/pickmytree.automystics.tech"
+}
